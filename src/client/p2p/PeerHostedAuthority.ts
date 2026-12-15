@@ -12,10 +12,8 @@ import type {
   StampedIntent,
   Turn,
 } from "@openfront/engine-api/Schemas";
-import { EventBus } from "@openfront/shared/EventBus";
 import {
   GameInfo,
-  LobbyInfoEvent,
   ServerMessage,
   WireGameStartInfo,
 } from "@openfront/shared/WireSchemas";
@@ -36,7 +34,6 @@ export interface PeerHostedPlayer {
 
 export interface PeerHostedAuthorityOptions {
   connection: PeerHostedConnection;
-  eventBus: EventBus;
   gameID: GameID;
   gameConfig: GameConfig;
   hostName: string;
@@ -152,6 +149,8 @@ export class PeerHostedAuthority {
     if (!this.started) {
       if (intent.type === "update_game_config") {
         this.updateGameConfig(intent.config);
+      } else if (intent.type === "toggle_game_start_timer") {
+        this.startGame();
       }
       return;
     }
@@ -263,9 +262,11 @@ export class PeerHostedAuthority {
       serverTime: Date.now(),
       gameConfig: this.gameConfig,
     };
-    this.options.eventBus.emit(
-      new LobbyInfoEvent(lobby, this.hostClientID),
-    );
+    this.options.onLocalMessage({
+      type: "lobby_info",
+      lobby,
+      myClientID: this.hostClientID,
+    });
 
     for (const [clientID, player] of this.players) {
       if (player.peerId === null) continue;
