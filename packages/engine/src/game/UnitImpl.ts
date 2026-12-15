@@ -577,7 +577,8 @@ export class UnitImpl implements Unit {
   }
 
   isInCooldown(): boolean {
-    return this._missileTimerQueue.length === this._level;
+    const capacity = this._type === UnitType.AdvancedSAM ? 2 * this._level : this._level;
+    return this._missileTimerQueue.length >= capacity;
   }
 
   missileTimerQueue(): number[] {
