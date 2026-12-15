@@ -230,12 +230,20 @@ export class ConstructionExecution implements Execution {
           new WarshipExecution({ owner: player, patrolTile: this.tile }),
         );
         break;
-      case UnitType.Submarine:
-        this.mg.addExecution(new SubmarineExecution(this.structure!));
+      case UnitType.Submarine: {
+        const spawn = player.canBuild(UnitType.Submarine, this.tile);
+        if (spawn === false) break;
+        const submarine = player.buildUnit(UnitType.Submarine, spawn, {});
+        this.mg.addExecution(new SubmarineExecution(submarine));
         break;
-      case UnitType.Frigate:
-        this.mg.addExecution(new FrigateExecution(this.structure!));
+      }
+      case UnitType.Frigate: {
+        const spawn = player.canBuild(UnitType.Frigate, this.tile);
+        if (spawn === false) break;
+        const frigate = player.buildUnit(UnitType.Frigate, spawn, {});
+        this.mg.addExecution(new FrigateExecution(frigate));
         break;
+      }
       case UnitType.Port:
       case UnitType.MissileSilo:
       case UnitType.DefensePost:
