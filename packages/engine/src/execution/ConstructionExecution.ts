@@ -48,6 +48,7 @@ export function structureExecution(structure: Unit): Execution {
     case UnitType.City:
       return new CityExecution(structure);
     case UnitType.Factory:
+    case UnitType.MaterialFactory:
       return new FactoryExecution(structure);
     default:
       throw new Error(`${structure.type()} is not a structure`);
@@ -222,6 +223,7 @@ export class ConstructionExecution implements Execution {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.MaterialFactory:
         this.mg.addExecution(structureExecution(this.structure!));
         break;
       default:
@@ -240,6 +242,7 @@ export class ConstructionExecution implements Execution {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.MaterialFactory:
         return true;
       default:
         return false;
