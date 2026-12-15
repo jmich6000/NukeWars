@@ -55,7 +55,15 @@ class FactoryStopHandler implements TrainStopHandler {
     mg: Game,
     station: TrainStation,
     trainExecution: TrainExecution,
-  ): void {}
+  ): void {
+    if (!trainExecution.isMaterialTrain()) return;
+    const payoutRandom = new PseudoRandom(mg.ticks() + station.id * 104729);
+    const gold = BigInt(payoutRandom.nextInt(100_000, 250_001));
+    const owner = trainExecution.owner();
+    owner.addGold(gold, station.tile());
+    owner.addTrainGold(gold);
+    mg.stats().trainSelfTrade(owner, gold);
+  }
 }
 
 export function createTrainStopHandlers(
@@ -65,6 +73,7 @@ export function createTrainStopHandlers(
     [UnitType.City]: new TradeStationStopHandler(),
     [UnitType.Port]: new TradeStationStopHandler(),
     [UnitType.Factory]: new FactoryStopHandler(),
+    [UnitType.MaterialFactory]: new FactoryStopHandler(),
   };
 }
 
