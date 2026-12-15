@@ -158,6 +158,45 @@ export class PeerHostedConnection {
       .map(([peerId]) => peerId);
   }
 
+  waitForPeerDataChannel(
+    peerId: string,
+    timeoutMs = 30_000,
+  ): Promise<void> {
+    const current = this.peerConnections.get(peerId);
+    if (current?.channel?.readyState === "open") return Promise.resolve();
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        unsubscribe();
+        if (error) reject(error);
+        else resolve();
+      };
+      const check = () => {
+        const entry = this.peerConnections.get(peerId);
+        if (entry?.channel?.readyState === "open") {
+          finish();
+        } else if (
+          entry?.connection.connectionState === "failed" ||
+          entry?.connection.connectionState === "closed"
+        ) {
+          finish(new Error("Could not establish a direct connection to the host."));
+        }
+      };
+      const unsubscribe = this.subscribeConnectionState((changedPeerId) => {
+        if (changedPeerId === peerId) check();
+      });
+      const timeout = window.setTimeout(
+        () => finish(new Error("The host did not accept the peer connection in time.")),
+        timeoutMs,
+      );
+      check();
+    });
+  }
+
   sendToPeer(peerId: string, message: unknown): boolean {
     const channel = this.peerConnections.get(peerId)?.channel;
     if (!channel || channel.readyState !== "open") return false;
