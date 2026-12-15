@@ -141,6 +141,14 @@ export class WarshipExecution implements Execution {
       return;
     }
 
+    // Frigates are surface targets: battleships can destroy them, but they
+    // remain a lower-priority target than transport ships and battleships.
+    if (this.warship.targetUnit()?.type() === UnitType.Frigate) {
+      this.shootTarget();
+      this.patrol();
+      return;
+    }
+
     // Priority 3: Hunt trade ship only if not healing and no enemy warship
     if (this.warship.targetUnit()?.type() === UnitType.TradeShip) {
       this.huntDownTradeShip();
@@ -247,12 +255,21 @@ export class WarshipExecution implements Execution {
   }
 
   private findRetreatAggroTarget(): Unit | undefined {
-    return this.findBestTarget([UnitType.TransportShip, UnitType.Warship]);
+    return this.findBestTarget([
+      UnitType.TransportShip,
+      UnitType.Warship,
+      UnitType.Frigate,
+    ]);
   }
 
   private findTargetUnit(): Unit | undefined {
     return this.findBestTarget(
-      [UnitType.TransportShip, UnitType.Warship, UnitType.TradeShip],
+      [
+        UnitType.TransportShip,
+        UnitType.Warship,
+        UnitType.Frigate,
+        UnitType.TradeShip,
+      ],
       true,
     );
   }
