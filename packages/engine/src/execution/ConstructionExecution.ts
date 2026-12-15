@@ -27,6 +27,7 @@ import { MirvExecution } from "./MIRVExecution";
 import { MissileSiloExecution } from "./MissileSiloExecution";
 import { NukeExecution } from "./NukeExecution";
 import { PortExecution } from "./PortExecution";
+import { PassiveStructureExecution } from "./PassiveStructureExecution";
 import { SAMLauncherExecution } from "./SAMLauncherExecution";
 import { WarshipExecution } from "./WarshipExecution";
 
@@ -44,7 +45,13 @@ export function structureExecution(structure: Unit): Execution {
     case UnitType.DefensePost:
       return new DefensePostExecution(structure);
     case UnitType.SAMLauncher:
+    case UnitType.AdvancedSAM:
       return new SAMLauncherExecution(structure.owner(), null, structure);
+    case UnitType.RadarTower:
+    case UnitType.LAD:
+      return new PassiveStructureExecution(structure);
+    case UnitType.AdvancedLaunchpad:
+      return new MissileSiloExecution(structure);
     case UnitType.City:
       return new CityExecution(structure);
     case UnitType.Factory:
@@ -224,6 +231,10 @@ export class ConstructionExecution implements Execution {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.MaterialFactory:
+      case UnitType.RadarTower:
+      case UnitType.AdvancedSAM:
+      case UnitType.LAD:
+      case UnitType.AdvancedLaunchpad:
         this.mg.addExecution(structureExecution(this.structure!));
         break;
       default:
@@ -243,6 +254,10 @@ export class ConstructionExecution implements Execution {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.MaterialFactory:
+      case UnitType.RadarTower:
+      case UnitType.AdvancedSAM:
+      case UnitType.LAD:
+      case UnitType.AdvancedLaunchpad:
         return true;
       default:
         return false;
