@@ -29,6 +29,8 @@ class TradeStationStopHandler implements TrainStopHandler {
     station: TrainStation,
     trainExecution: TrainExecution,
   ): void {
+    // Material trains only earn their special payout at factory stops.
+    if (trainExecution.isMaterialTrain()) return;
     const stationOwner = station.unit.owner();
     const trainOwner = trainExecution.owner();
     const gold = mg
