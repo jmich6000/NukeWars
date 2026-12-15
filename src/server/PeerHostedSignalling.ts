@@ -3,6 +3,9 @@ import { WebSocket, WebSocketServer, type RawData } from "ws";
 import {
   P2P_PROTOCOL_VERSION,
   SignallingClientMessageSchema,
+} from "@openfront/shared/PeerHostedProtocol";
+import type {
+  PeerSignallingErrorCode,
   SignallingServerMessage,
 } from "@openfront/shared/PeerHostedProtocol";
 import { PeerHostedRooms, type PeerRoomErrorCode } from "./PeerHostedRooms";
@@ -46,34 +49,15 @@ export function attachPeerHostedSignalling(
 
   const sendError = (
     socket: WebSocket,
-    code: SignallingServerMessage extends infer _T
-      ? string
-      : never,
+    code: PeerSignallingErrorCode,
     message: string,
   ) => {
-    // Keep the error code constrained to the shared wire protocol at runtime.
-    const allowed = new Set([
-      "room_not_found",
-      "room_full",
-      "server_full",
-      "room_expired",
-      "peer_not_found",
-      "invalid_signal_route",
-      "already_in_room",
-      "invalid_message",
-      "unsupported_version",
-      "rate_limited",
-      "invite_token_collision",
-      "host_disconnected",
-      "internal_error",
-    ]);
-    const safeCode = allowed.has(code) ? code : "internal_error";
     send(socket, {
       type: "error",
       version: P2P_PROTOCOL_VERSION,
-      code: safeCode as SignallingServerMessage & never,
+      code,
       message: message.slice(0, 256),
-    } as SignallingServerMessage);
+    });
   };
 
   const roomErrorMessage = (code: PeerRoomErrorCode): string => {
@@ -95,9 +79,9 @@ export function attachPeerHostedSignalling(
     }
   };
 
-  const errorCodeForRoom = (code: PeerRoomErrorCode): string => {
-    return code;
-  };
+  const errorCodeForRoom = (
+    code: PeerRoomErrorCode,
+  ): PeerSignallingErrorCode => code;
 
   const peerKey = (inviteToken: string, peerId: string) =>
     inviteToken + ":" + peerId;
@@ -167,7 +151,11 @@ export function attachPeerHostedSignalling(
       return;
     }
 
-    const text = typeof raw === "string" ? raw : raw.toString();
+    const text = Buffer.isBuffer(raw)
+      ? raw.toString("utf8")
+      : raw instanceof ArrayBuffer
+        ? Buffer.from(raw).toString("utf8")
+        : Buffer.concat(raw).toString("utf8");
     let value: unknown;
     try {
       value = JSON.parse(text);
