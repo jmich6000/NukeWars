@@ -39,6 +39,8 @@ import {
   SMOOTHED_NUKE_TYPES,
   TrainType,
   UT_ATOM_BOMB,
+  UT_SUBMARINE,
+  UT_FRIGATE,
   UT_DRONE,
   UT_CRUISE_MISSILE,
   UT_HYDROGEN_BOMB,
@@ -292,6 +294,8 @@ export class UnitPass {
     // NukeWars projectiles reuse existing atlas cells until custom sprites are added.
     this.typeToAtlasCol.set(UT_DRONE, UNIT_ORDER.indexOf(UT_MIRV_WARHEAD));
     this.typeToAtlasCol.set(UT_CRUISE_MISSILE, UNIT_ORDER.indexOf(UT_ATOM_BOMB));
+    this.typeToAtlasCol.set(UT_SUBMARINE, UNIT_ORDER.indexOf(UT_TRANSPORT));
+    this.typeToAtlasCol.set(UT_FRIGATE, UNIT_ORDER.indexOf(UT_WARSHIP));
 
     // Compile shaders
     this.program = createProgram(
