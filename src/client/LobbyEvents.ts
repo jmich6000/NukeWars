@@ -21,6 +21,10 @@ export class SendToggleGameStartTimer implements GameEvent {
   constructor() {}
 }
 
+export class SendSelectTeamEvent implements GameEvent {
+  constructor(public readonly teamIndex: number) {}
+}
+
 // Switch between playing and watching from the lobby screen.
 export class SendSpectateEvent implements GameEvent {
   constructor(public readonly spectator: boolean) {}
