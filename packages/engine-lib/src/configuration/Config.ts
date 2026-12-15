@@ -513,6 +513,18 @@ export class Config {
     return 1;
   }
 
+  frigateTargettingRange(): number {
+    return 90;
+  }
+
+  frigateAttackCooldown(): number {
+    return 20;
+  }
+
+  frigateSubmarineDamage(): number {
+    return 300;
+  }
+
   structureMinDist(): number {
     return 15;
   }
