@@ -225,6 +225,8 @@ export enum UnitType {
   AdvancedSAM = "Advanced SAM",
   LAD = "Laser Air Defense",
   AdvancedLaunchpad = "Advanced Launchpad",
+  Drone = "Drone",
+  CruiseMissile = "Cruise Missile",
 }
 
 export enum TrainType {
@@ -238,6 +240,7 @@ export const Nukes = unitTypeGroup([
   UnitType.HydrogenBomb,
   UnitType.MIRVWarhead,
   UnitType.MIRV,
+  UnitType.CruiseMissile,
 ] as const);
 
 export const BuildableAttacks = unitTypeGroup([
@@ -245,6 +248,8 @@ export const BuildableAttacks = unitTypeGroup([
   UnitType.HydrogenBomb,
   UnitType.MIRV,
   UnitType.Warship,
+  UnitType.Drone,
+  UnitType.CruiseMissile,
 ] as const);
 
 export const Structures = unitTypeGroup([
