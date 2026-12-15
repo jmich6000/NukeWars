@@ -62,6 +62,26 @@ export const PeerSignalSchema = z.discriminatedUnion("kind", [
     .strict(),
 ]);
 
+export const PeerSignallingErrorCodeSchema = z.enum([
+  "room_not_found",
+  "room_full",
+  "server_full",
+  "room_expired",
+  "peer_not_found",
+  "invalid_signal_route",
+  "already_in_room",
+  "invite_token_collision",
+  "invalid_message",
+  "unsupported_version",
+  "host_disconnected",
+  "rate_limited",
+  "internal_error",
+]);
+
+export type PeerSignallingErrorCode = z.infer<
+  typeof PeerSignallingErrorCodeSchema
+>;
+
 const VersionSchema = z.literal(P2P_PROTOCOL_VERSION);
 
 export const SignallingClientMessageSchema = z.discriminatedUnion("type", [
@@ -146,20 +166,7 @@ export const SignallingServerMessageSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("error"),
       version: VersionSchema,
-      code: z.enum([
-        "room_not_found",
-        "room_full",
-        "server_full",
-        "room_expired",
-        "peer_not_found",
-        "invalid_signal_route",
-        "already_in_room",
-        "invalid_message",
-        "unsupported_version",
-        "host_disconnected",
-        "rate_limited",
-        "internal_error",
-      ]),
+      code: PeerSignallingErrorCodeSchema,
       message: z.string().max(256),
     })
     .strict(),
