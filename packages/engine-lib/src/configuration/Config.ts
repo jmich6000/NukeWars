@@ -278,6 +278,10 @@ export class Config {
       case UnitType.HydrogenBomb:
       case UnitType.MIRV:
       case UnitType.MIRVWarhead:
+      case UnitType.CruiseMissile:
+      case UnitType.Drone:
+        info = { maxHealth: type === UnitType.Drone ? 4 : 1 };
+        break;
       case UnitType.TradeShip:
       case UnitType.Train:
         info = {};
@@ -452,6 +456,10 @@ export class Config {
         return { inner: 12, outer: 30 };
       case UnitType.HydrogenBomb:
         return { inner: 80, outer: 100 };
+      case UnitType.Drone:
+        return { inner: 1, outer: 4 };
+      case UnitType.CruiseMissile:
+        return { inner: 10, outer: 24 };
     }
     throw new Error(`Unknown nuke type: ${unitType}`);
   }
