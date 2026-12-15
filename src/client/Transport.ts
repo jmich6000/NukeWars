@@ -47,6 +47,13 @@ import {
 } from "@openfront/shared/ZbinWire";
 import { ZbContext } from "@openfront/zbin";
 import { ClientEnv, NoServerError } from "src/client/ClientEnv";
+import {
+  InviteTokenSchema,
+  P2P_PROTOCOL_VERSION,
+  PeerHostedServerMessageSchema,
+} from "@openfront/shared/PeerHostedProtocol";
+import { PeerHostedAuthority } from "./p2p/PeerHostedAuthority";
+import { PeerHostedConnection } from "./p2p/PeerHostedConnection";
 import { getPlayToken } from "./Auth";
 import { LobbyConfig } from "./ClientGameRunner";
 import { clientDevice, clientPlatform } from "./ClientPlatform";
@@ -279,6 +286,13 @@ export class Transport {
 
   private localServer: LocalServer;
 
+  private peerHostedConnection: PeerHostedConnection | null = null;
+  private peerHostedAuthority: PeerHostedAuthority | null = null;
+  private peerHostedHostPeerId: string | null = null;
+  private peerHostedUnsubscribeData: (() => void) | null = null;
+  private peerHostedUnsubscribeError: (() => void) | null = null;
+  private peerHostedUnsubscribeDisconnect: (() => void) | null = null;
+
   private buffer: ClientMessage[] = [];
 
   private onconnect: () => void;
@@ -289,6 +303,7 @@ export class Transport {
   // Consecutive retries that have not yet produced a server frame.
   private reconnectAttempts = 0;
   public readonly isLocal: boolean;
+  public readonly isPeerHosted: boolean;
   // Latched by a terminal close (a rejection the server will repeat), by
   // exhausting the reconnect budget, and by leaving the game. Blocks
   // scheduleReconnect and connectRemote so nothing reopens the socket.
@@ -322,9 +337,11 @@ export class Transport {
   ) {
     // If gameRecord is not null, we are replaying an archived game.
     // For multiplayer games, GameConfig is not known until game starts.
+    this.isPeerHosted = this.lobbyConfig.peerHosted !== undefined;
     this.isLocal =
-      this.lobbyConfig.gameRecord !== undefined ||
-      this.lobbyConfig.gameStartInfo?.config.gameType === GameType.Singleplayer;
+      !this.isPeerHosted &&
+      (this.lobbyConfig.gameRecord !== undefined ||
+      this.lobbyConfig.gameStartInfo?.config.gameType === GameType.Singleplayer);
 
     this.subscribe(SendAllianceRequestIntentEvent, (e) =>
       this.onSendAllianceRequest(e),
@@ -439,7 +456,7 @@ export class Transport {
   }
 
   private startPing() {
-    if (this.isLocal) return;
+    if (this.isLocal || this.isPeerHosted) return;
     this.pingInterval ??= window.setInterval(() => {
       if (this.socket !== null && this.socket.readyState === WebSocket.OPEN) {
         this.sendMsg({
@@ -461,7 +478,9 @@ export class Transport {
     onconnect: () => void,
     onmessage: (message: ServerMessage) => void,
   ) {
-    if (this.isLocal) {
+    if (this.isPeerHosted) {
+      this.connectPeerHosted(onconnect, onmessage);
+    } else if (this.isLocal) {
       this.connectLocal(onconnect, onmessage);
     } else {
       this.connectRemote(onconnect, onmessage);
@@ -472,12 +491,137 @@ export class Transport {
     onconnect: () => void,
     onmessage: (message: ServerMessage) => void,
   ) {
-    if (this.isLocal) {
+    if (this.isPeerHosted) {
+      this.onconnect = onconnect;
+      this.onmessage = onmessage;
+    } else if (this.isLocal) {
       this.localServer.updateCallback(onconnect, onmessage);
     } else {
       this.onconnect = onconnect;
       this.onmessage = onmessage;
     }
+  }
+
+  private connectPeerHosted(
+    onconnect: () => void,
+    onmessage: (message: ServerMessage) => void,
+  ): void {
+    this.onconnect = onconnect;
+    this.onmessage = onmessage;
+    void this.openPeerHostedSession().catch((error: unknown) => {
+      const message =
+        error instanceof Error ? error.message : "Could not join this peer-hosted lobby.";
+      console.error("Peer-hosted lobby connection failed:", error);
+      this.connectionRefused = true;
+      this.onmessage?.({
+        type: "error",
+        error: "peer_connection_failed",
+        message,
+      });
+    });
+  }
+
+  private async openPeerHostedSession(): Promise<void> {
+    const session = this.lobbyConfig.peerHosted;
+    if (!session) throw new Error("Missing peer-hosted lobby details.");
+
+    if (session.role === "host") {
+      const connection = session.connection;
+      if (!connection) {
+        throw new Error("The host lobby connection was not provided.");
+      }
+      const room = connection.getRoom();
+      if (!room || room.self.role !== "host") {
+        throw new Error("The host lobby connection is not attached to its room.");
+      }
+      this.peerHostedConnection = connection;
+      this.peerHostedUnsubscribeError = connection.subscribeError((message) => {
+        console.warn("Peer-hosted signalling:", message);
+      });
+      this.peerHostedAuthority = new PeerHostedAuthority({
+        connection,
+        gameID: this.lobbyConfig.gameID,
+        hostName: this.lobbyConfig.playerName,
+        hostClanTag: this.lobbyConfig.playerClanTag,
+        turnIntervalMs: ClientEnv.turnIntervalMs(),
+        onLocalMessage: (message) => this.onmessage?.(message),
+      });
+      this.isSessionReady = true;
+      this.onconnect?.();
+      return;
+    }
+
+    const inviteToken = InviteTokenSchema.parse(session.inviteToken);
+    const connection = session.connection ?? new PeerHostedConnection();
+    this.peerHostedConnection = connection;
+    this.peerHostedUnsubscribeData = connection.subscribeData(
+      (peerId, payload) => this.onPeerHostedData(peerId, payload),
+    );
+    this.peerHostedUnsubscribeError = connection.subscribeError((message) => {
+      if (/host disconnected|host.*disconnect/i.test(message)) {
+        this.failPeerHostedSession("kick_reason.host_left", message);
+      } else {
+        console.warn("Peer-hosted signalling:", message);
+      }
+    });
+    this.peerHostedUnsubscribeDisconnect =
+      connection.subscribeSignallingDisconnected(() => {
+        // Once the data channel is open, it can keep carrying the match even
+        // if the rendezvous socket drops. The host can no longer admit new
+        // guests, but the current match remains connected peer-to-peer.
+        if (connection.connectedPeers().length === 0) {
+          this.failPeerHostedSession(
+            "peer_connection_failed",
+            "The lobby connection was interrupted before the host was reached.",
+          );
+        }
+      });
+
+    const room = await connection.joinRoom(inviteToken, this.lobbyConfig.playerName);
+    const host = room.peers.find((peer) => peer.role === "host");
+    if (!host) throw new Error("The invite does not have an available host.");
+    this.peerHostedHostPeerId = host.peerId;
+    await connection.waitForPeerDataChannel(host.peerId);
+    if (this.connectionRefused) return;
+    this.isSessionReady = true;
+    this.onconnect?.();
+  }
+
+  private onPeerHostedData(peerId: string, payload: unknown): void {
+    if (peerId !== this.peerHostedHostPeerId) return;
+    const parsed = PeerHostedServerMessageSchema.safeParse(payload);
+    if (!parsed.success) {
+      console.warn("Ignoring an invalid peer-hosted game message.");
+      return;
+    }
+    const message = parsed.data;
+    if (message.type === "lobby") {
+      // The host chooses the actual game id. Guests start with a temporary
+      // local id until this first authoritative lobby snapshot arrives.
+      this.lobbyConfig.gameID = message.lobby.gameID;
+      this.onmessage?.({
+        type: "lobby_info",
+        lobby: message.lobby,
+        myClientID: message.myClientID,
+        myFriends: [],
+      });
+      return;
+    }
+    if (message.type === "server_message") {
+      this.isSessionReady = true;
+      this.onmessage?.(message.message);
+      return;
+    }
+    this.failPeerHostedSession(
+      "kick_reason.host_left",
+      "The host is no longer connected to this lobby.",
+    );
+  }
+
+  private failPeerHostedSession(error: string, message: string): void {
+    if (this.connectionRefused) return;
+    this.connectionRefused = true;
+    this.onmessage?.({ type: "error", error, message });
   }
 
   private connectLocal(
@@ -787,6 +931,13 @@ export class Transport {
   // one attempt is scheduled at a time, on the backoff schedule, until the
   // budget runs out.
   public reconnect() {
+    if (this.isPeerHosted) {
+      this.failPeerHostedSession(
+        "peer_connection_failed",
+        "Peer-hosted matches do not currently support automatic reconnection. Return to the menu and rejoin the host's invite link.",
+      );
+      return;
+    }
     if (this.isLocal) {
       this.connect(this.onconnect, this.onmessage);
       return;
@@ -854,12 +1005,32 @@ export class Transport {
   }
 
   public turnComplete() {
+    if (this.isPeerHosted) return;
     if (this.isLocal) {
       this.localServer.turnComplete();
     }
   }
 
   async joinGame() {
+    if (this.isPeerHosted) {
+      const session = this.lobbyConfig.peerHosted;
+      if (session?.role === "guest") {
+        const hostPeerId = this.peerHostedHostPeerId;
+        if (!hostPeerId || !this.peerHostedConnection) {
+          throw new Error("The host peer connection is not ready.");
+        }
+        this.peerHostedConnection.sendToPeer(hostPeerId, {
+          type: "hello",
+          version: P2P_PROTOCOL_VERSION,
+          username: this.lobbyConfig.playerName,
+          clanTag: this.lobbyConfig.playerClanTag,
+          spectator: this.lobbyConfig.spectator,
+        });
+      }
+      // The host already created and joined its room before opening the
+      // lobby modal. It is the local authority, not a second guest.
+      return;
+    }
     // Only the first join: the token is short-lived, and a later reconnect
     // must not present one that has since expired. Stash it in
     // fallbackCreatorToken so an immediate pre-admission Turnstile pass
@@ -890,6 +1061,19 @@ export class Transport {
   }
 
   async rejoinGame(lastTurn: number) {
+    if (this.isPeerHosted) {
+      if (
+        this.peerHostedHostPeerId &&
+        this.peerHostedConnection
+      ) {
+        this.peerHostedConnection.sendToPeer(this.peerHostedHostPeerId, {
+          type: "rejoin",
+          version: P2P_PROTOCOL_VERSION,
+          lastTurn,
+        });
+      }
+      return;
+    }
     this.sendMsg({
       type: "rejoin",
       gameID: this.lobbyConfig.gameID,
@@ -903,6 +1087,20 @@ export class Transport {
   leaveGame() {
     for (const unsubscribe of this.unsubscribers.splice(0)) {
       unsubscribe();
+    }
+    if (this.isPeerHosted) {
+      this.peerHostedAuthority?.dispose();
+      this.peerHostedAuthority = null;
+      this.peerHostedUnsubscribeData?.();
+      this.peerHostedUnsubscribeData = null;
+      this.peerHostedUnsubscribeError?.();
+      this.peerHostedUnsubscribeError = null;
+      this.peerHostedUnsubscribeDisconnect?.();
+      this.peerHostedUnsubscribeDisconnect = null;
+      this.peerHostedConnection?.close();
+      this.peerHostedConnection = null;
+      this.connectionRefused = true;
+      return;
     }
     if (this.isLocal) {
       this.localServer.endGame();
@@ -1070,7 +1268,7 @@ export class Transport {
   }
 
   private onSendWinnerEvent(event: SendWinnerEvent) {
-    if (this.isLocal || this.socket?.readyState === WebSocket.OPEN) {
+    if (this.isLocal || this.isPeerHosted || this.socket?.readyState === WebSocket.OPEN) {
       this.sendMsg({
         type: "winner",
         winner: event.winner,
@@ -1085,7 +1283,7 @@ export class Transport {
   }
 
   private onSendLiveStatsEvent(event: SendLiveStatsEvent) {
-    if (this.isLocal || this.socket?.readyState === WebSocket.OPEN) {
+    if (this.isLocal || this.isPeerHosted || this.socket?.readyState === WebSocket.OPEN) {
       this.sendMsg({
         type: "live_stats",
         stats: event.stats,
@@ -1096,7 +1294,7 @@ export class Transport {
   private onSendPlayerReportEvent(event: SendPlayerReportEvent) {
     // Singleplayer records are client-authored and the API ignores their
     // reports, so there is nowhere for one to go.
-    if (this.isLocal) return;
+    if (this.isLocal || this.isPeerHosted) return;
     if (this.socket?.readyState !== WebSocket.OPEN) {
       console.log(
         "WebSocket is not open, dropping report. Current state:",
@@ -1212,6 +1410,31 @@ export class Transport {
 
   private sendMsg(msg: ClientMessage): void {
     if (this.connectionRefused) {
+      return;
+    }
+    if (this.isPeerHosted) {
+      const session = this.lobbyConfig.peerHosted;
+      if (session?.role === "host") {
+        if (msg.type === "intent") {
+          this.peerHostedAuthority?.receiveLocalMessage(msg);
+        }
+        return;
+      }
+      const hostPeerId = this.peerHostedHostPeerId;
+      if (!hostPeerId || !this.peerHostedConnection) return;
+      if (msg.type === "intent") {
+        this.peerHostedConnection.sendToPeer(hostPeerId, {
+          type: "intent",
+          version: P2P_PROTOCOL_VERSION,
+          intent: msg.intent,
+        });
+      } else if (msg.type === "spectate") {
+        this.peerHostedConnection.sendToPeer(hostPeerId, {
+          type: "spectate",
+          version: P2P_PROTOCOL_VERSION,
+          spectator: msg.spectator,
+        });
+      }
       return;
     }
     if (this.isLocal) {
