@@ -1,4 +1,8 @@
 import {
+  GameConfigPatchSchema,
+  GameConfigSchema,
+} from "@openfront/engine-api/Schemas";
+import type {
   ClientID,
   GameConfig,
   GameConfigPatch,
@@ -7,10 +11,6 @@ import {
   Intent,
   StampedIntent,
   Turn,
-} from "@openfront/engine-api/Schemas";
-import {
-  GameConfigSchema,
-  GameConfigPatchSchema,
 } from "@openfront/engine-api/Schemas";
 import { EventBus } from "@openfront/shared/EventBus";
 import {
@@ -151,7 +151,7 @@ export class PeerHostedAuthority {
   receiveLocalIntent(intent: Intent): void {
     if (!this.started) {
       if (intent.type === "update_game_config") {
-        this.updateGameConfig(intent);
+        this.updateGameConfig(intent.config);
       }
       return;
     }
