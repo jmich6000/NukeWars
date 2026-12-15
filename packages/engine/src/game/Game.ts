@@ -73,6 +73,10 @@ export interface UnitParamsMap {
     patrolTile: TileRef;
   };
 
+  [UnitType.Submarine]: Record<string, never>;
+
+  [UnitType.Frigate]: Record<string, never>;
+
   [UnitType.Shell]: Record<string, never>;
 
   [UnitType.SAMMissile]: {
