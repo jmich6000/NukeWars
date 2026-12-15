@@ -240,6 +240,20 @@ export class Config {
           upgradable: true,
         };
         break;
+      case UnitType.AdvancedSAM:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : SAM_CONSTRUCTION_TICKS,
+        };
+        break;
+      case UnitType.RadarTower:
+        info = { constructionDuration: this.instantBuild() ? 0 : 2 * 10 };
+        break;
+      case UnitType.LaserAirDefense:
+        info = { constructionDuration: this.instantBuild() ? 0 : 10 * 10 };
+        break;
+      case UnitType.AdvancedLaunchpad:
+        info = { constructionDuration: this.instantBuild() ? 0 : 20 * 10 };
+        break;
       case UnitType.City:
       case UnitType.Factory:
         info = {
