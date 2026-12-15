@@ -1711,16 +1711,34 @@ export class PlayerImpl implements Player {
       }
     }
 
-    // only get missilesilos that are not on cooldown and not under construction
-    const readySilos = this.units(UnitType.MissileSilo).filter(
-      (silo) =>
-        silo.isActive() && !silo.isInCooldown() && !silo.isUnderConstruction(),
+    // Advanced launchpads have map-wide reach. The ordinary missile silo is
+    // intentionally limited to a little under half the map width (enough for
+    // cross-ocean regional strikes, but not the whole world).
+    const readyAdvancedLaunchpads = this.units(UnitType.AdvancedLaunchpad).filter(
+      (launcher) =>
+        launcher.isActive() &&
+        !launcher.isInCooldown() &&
+        !launcher.isUnderConstruction(),
     );
-    readySilos.sort(
+    const advancedOnly =
+      nukeType === UnitType.Drone || nukeType === UnitType.CruiseMissile;
+    const basicRange = mg.width() * 0.45;
+    const basicRangeSquared = basicRange * basicRange;
+    const readySilos = advancedOnly
+      ? []
+      : this.units(UnitType.MissileSilo).filter(
+          (silo) =>
+            silo.isActive() &&
+            !silo.isInCooldown() &&
+            !silo.isUnderConstruction() &&
+            mg.euclideanDistSquared(silo.tile(), tile) <= basicRangeSquared,
+        );
+    const readyLaunchers = [...readyAdvancedLaunchpads, ...readySilos];
+    readyLaunchers.sort(
       (a, b) =>
         mg.manhattanDist(a.tile(), tile) - mg.manhattanDist(b.tile(), tile),
     );
-    return readySilos[0]?.tile() ?? false;
+    return readyLaunchers[0]?.tile() ?? false;
   }
 
   portSpawn(tile: TileRef, validTiles: TileRef[] | null): TileRef | false {
