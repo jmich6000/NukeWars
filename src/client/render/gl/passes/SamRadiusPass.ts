@@ -14,7 +14,12 @@
  */
 
 import type { UnitState } from "../../types";
-import { UT_SAM_LAUNCHER, UT_ADVANCED_SAM, UT_RADAR_TOWER } from "../../types";
+import {
+  UT_SAM_LAUNCHER,
+  UT_ADVANCED_SAM,
+  UT_RADAR_TOWER,
+  UT_LASER_AIR_DEFENSE,
+} from "../../types";
 import { DynamicInstanceBuffer } from "../DynamicBuffer";
 import type { RenderSettings } from "../RenderSettings";
 import { createProgram } from "../utils/GlUtils";
@@ -359,13 +364,17 @@ export class SAMRadiusPass {
       if (
         (u.unitType !== UT_SAM_LAUNCHER &&
           u.unitType !== UT_ADVANCED_SAM &&
-          u.unitType !== UT_RADAR_TOWER) ||
+          u.unitType !== UT_RADAR_TOWER &&
+          u.unitType !== UT_LASER_AIR_DEFENSE) ||
         !u.isActive
       ) continue;
       const isFriendly =
         u.ownerID === this.localPlayerID || this.allies.has(u.ownerID);
       const bg = this.getSAMBaseGroup(u, isFriendly);
-      if (u.unitType === UT_RADAR_TOWER) continue;
+      if (
+        u.unitType === UT_RADAR_TOWER ||
+        u.unitType === UT_LASER_AIR_DEFENSE
+      ) continue;
       const startTick = u.samUpgradeStartTick;
       const duration = u.samUpgradeDuration ?? 0;
       if (
@@ -382,7 +391,8 @@ export class SAMRadiusPass {
       if (
         (u.unitType !== UT_SAM_LAUNCHER &&
           u.unitType !== UT_ADVANCED_SAM &&
-          u.unitType !== UT_RADAR_TOWER) ||
+          u.unitType !== UT_RADAR_TOWER &&
+          u.unitType !== UT_LASER_AIR_DEFENSE) ||
         !u.isActive
       ) continue;
       const isFriendly =
@@ -391,7 +401,10 @@ export class SAMRadiusPass {
       const color = this.getSAMColor(u.ownerID, isFriendly);
       const x = u.pos % w;
       const y = (u.pos - x) / w;
-      if (u.unitType === UT_RADAR_TOWER) {
+      if (
+        u.unitType === UT_RADAR_TOWER ||
+        u.unitType === UT_LASER_AIR_DEFENSE
+      ) {
         circles.push({
           x,
           y,
