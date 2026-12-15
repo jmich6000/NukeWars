@@ -26,7 +26,15 @@ import {
 } from "../../Transport";
 import { UIState } from "../../UIState";
 import { GameView } from "../../view";
-const warshipIcon = assetUrl("images/BattleshipIconWhite.svg");
+const droneIcon = assetUrl("images/DroneIconWhite.svg");
+const cruiseMissileIcon = assetUrl("images/CruiseMissileIconWhite.svg");
+const submarineIcon = assetUrl("images/SubmarineIconWhite.svg");
+const frigateIcon = assetUrl("images/FrigateIconWhite.svg");
+const advancedLaunchpadIcon = assetUrl("images/AdvancedLaunchpadIconWhite.svg");
+const radarTowerIcon = assetUrl("images/RadarTowerIconWhite.svg");
+const advancedSAMIcon = assetUrl("images/AdvancedSAMIconWhite.svg");
+const laserAirDefenseIcon = assetUrl("images/LaserAirDefenseIconWhite.svg");
+const materialFactoryIcon = assetUrl("images/MaterialFactoryIconWhite.svg");
 const cityIcon = assetUrl("images/CityIconWhite.svg");
 const factoryIcon = assetUrl("images/FactoryIconWhite.svg");
 const goldCoinIcon = assetUrl("images/GoldCoinIcon.svg");
@@ -71,14 +79,14 @@ const buildTable: BuildItemDisplay[][] = [
     },
     {
       unitType: UnitType.Drone,
-      icon: warshipIcon,
+      icon: droneIcon,
       description: "build_menu.desc.drone",
       key: "unit_type.drone",
       countable: true,
     },
     {
       unitType: UnitType.CruiseMissile,
-      icon: atomBombIcon,
+      icon: cruiseMissileIcon,
       description: "build_menu.desc.cruise_missile",
       key: "unit_type.cruise_missile",
       countable: false,
@@ -92,14 +100,14 @@ const buildTable: BuildItemDisplay[][] = [
     },
     {
       unitType: UnitType.Submarine,
-      icon: warshipIcon,
+      icon: submarineIcon,
       description: "build_menu.desc.submarine",
       key: "unit_type.submarine",
       countable: true,
     },
     {
       unitType: UnitType.Frigate,
-      icon: warshipIcon,
+      icon: frigateIcon,
       description: "build_menu.desc.frigate",
       key: "unit_type.frigate",
       countable: true,
@@ -120,7 +128,7 @@ const buildTable: BuildItemDisplay[][] = [
     },
     {
       unitType: UnitType.AdvancedLaunchpad,
-      icon: missileSiloIcon,
+      icon: advancedLaunchpadIcon,
       description: "build_menu.desc.advanced_launchpad",
       key: "unit_type.advanced_launchpad",
       countable: true,
@@ -134,21 +142,21 @@ const buildTable: BuildItemDisplay[][] = [
     },
     {
       unitType: UnitType.RadarTower,
-      icon: samlauncherIcon,
+      icon: radarTowerIcon,
       description: "build_menu.desc.radar_tower",
       key: "unit_type.radar_tower",
       countable: true,
     },
     {
       unitType: UnitType.AdvancedSAM,
-      icon: samlauncherIcon,
+      icon: advancedSAMIcon,
       description: "build_menu.desc.advanced_sam",
       key: "unit_type.advanced_sam",
       countable: true,
     },
     {
       unitType: UnitType.LaserAirDefense,
-      icon: shieldIcon,
+      icon: laserAirDefenseIcon,
       description: "build_menu.desc.laser_air_defense",
       key: "unit_type.laser_air_defense",
       countable: true,
@@ -176,7 +184,7 @@ const buildTable: BuildItemDisplay[][] = [
     },
     {
       unitType: UnitType.MaterialFactory,
-      icon: factoryIcon,
+      icon: materialFactoryIcon,
       description: "build_menu.desc.material_factory",
       key: "unit_type.material_factory",
       countable: true,
