@@ -1499,7 +1499,11 @@ export class GameImpl implements Game {
       type === UnitType.City ||
       type === UnitType.Port ||
       type === UnitType.Factory ||
-      type === UnitType.MaterialFactory
+      type === UnitType.MaterialFactory ||
+      type === UnitType.RadarTower ||
+      type === UnitType.AdvancedSAM ||
+      type === UnitType.LAD ||
+      type === UnitType.AdvancedLaunchpad
     ) {
       this._structureVersion++;
     }
