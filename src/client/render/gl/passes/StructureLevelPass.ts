@@ -18,6 +18,7 @@ import {
   UT_CITY,
   UT_DEFENSE_POST,
   UT_FACTORY,
+  UT_MATERIAL_FACTORY,
   UT_MISSILE_SILO,
   UT_PORT,
   UT_SAM_LAUNCHER,
@@ -164,8 +165,10 @@ export class StructureLevelPass {
 
     // Build unitType string → atlas column mapping
     for (let i = 0; i < header.unitTypes.length; i++) {
+      const unitType = header.unitTypes[i];
+      const atlasType = unitType === UT_MATERIAL_FACTORY ? UT_FACTORY : unitType;
       const col = STRUCTURE_ORDER.indexOf(
-        header.unitTypes[i] as (typeof STRUCTURE_ORDER)[number],
+        atlasType as (typeof STRUCTURE_ORDER)[number],
       );
       if (col >= 0) this.typeToAtlasCol.set(header.unitTypes[i], col);
     }
