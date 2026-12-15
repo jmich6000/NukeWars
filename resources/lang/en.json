@@ -236,7 +236,9 @@
       "missile_silo": "Used to launch nukes",
       "port": "Sends trade ships to generate gold",
       "sam_launcher": "Defends against incoming nukes",
-      "warship": "Captures trade ships, destroys ships and boats"
+      "warship": "Captures trade ships, destroys ships and boats",
+      "submarine": "Launches four regular nukes before a long cooldown; deploys on any water tile",
+      "frigate": "Hunts submarines only; battleships can destroy it"
     },
     "not_enough_money": "Not enough money",
     "requires": "Requires {unit}",
@@ -3985,6 +3987,8 @@
     "advanced_sam": "Advanced SAM",
     "laser_air_defense": "Laser Air Defense",
     "advanced_launchpad": "Advanced Launchpad",
+    "submarine": "Submarine",
+    "frigate": "Frigate",
     "warship": "Warship"
   },
   "update_available": {
