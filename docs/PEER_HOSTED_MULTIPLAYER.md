@@ -101,4 +101,16 @@ The existing `GameServer` / `Worker` path should remain available while the peer
 
 ## Current status
 
-This document describes the intended architecture and migration path. It does not itself enable peer-hosted multiplayer. The existing game still uses its current server-hosted multiplayer transport until the phases above are implemented and tested.
+The current branch contains:
+- Shared, versioned Zod schemas for signalling messages.
+- An in-memory room registry that creates invite tokens, manages host/guest membership, enforces host-and-guests signal routing, and expires idle rooms.
+- Unit tests for the schemas and room lifecycle.
+
+Still required before this is playable:
+- A WebSocket signalling adapter that binds live sockets to the registry and forwards offer/answer/ICE messages.
+- The browser WebRTC host/guest connection manager and STUN/TURN configuration.
+- A multi-player browser lobby authority that accepts and stamps guest intents, emits authoritative turns, and broadcasts the game start.
+- The Transport, host/join lobby UI, and /join/<invite-token> integration.
+- Browser end-to-end tests from separate networks.
+
+The current game therefore continues to use its existing server-hosted multiplayer transport. The new peer-hosted pieces are scaffolding only and are not enabled in the game yet.
