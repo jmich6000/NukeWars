@@ -261,9 +261,10 @@ export class NukeExecution implements Execution {
       this.src ??= spawn;
       const silo = this.freeLaunch
         ? undefined
-        : this.player
-            .units(UnitType.MissileSilo)
-            .find((silo) => silo.tile() === spawn);
+        : [
+            ...this.player.units(UnitType.MissileSilo),
+            ...this.player.units(UnitType.AdvancedLaunchpad),
+          ].find((launcher) => launcher.tile() === spawn);
       // Stacked purchases launch several nukes across ticks; delay each missile
       // so launches from the same silo trail each other instead of overlapping,
       // need to check the entire queue because even if nukes have waitticks,
@@ -288,7 +289,11 @@ export class NukeExecution implements Execution {
       );
       this.nuke.updateNukeState({ waitTicks: this.waitTicks });
       this.recordMotionPlan(ticks);
-      if (this.nuke.type() !== UnitType.MIRVWarhead && !this.freeLaunch) {
+      if (
+        this.nuke.type() !== UnitType.MIRVWarhead &&
+        this.nuke.type() !== UnitType.Drone &&
+        !this.freeLaunch
+      ) {
         this.maybeBreakAlliances(precomputedBreakSet ?? undefined);
       }
       if (this.mg.hasOwner(this.dst)) {
@@ -529,6 +534,8 @@ export class NukeExecution implements Execution {
         type === UnitType.HydrogenBomb ||
         type === UnitType.MIRVWarhead ||
         type === UnitType.MIRV ||
+        type === UnitType.Drone ||
+        type === UnitType.CruiseMissile ||
         type === UnitType.SAMMissile
       ) {
         continue;
