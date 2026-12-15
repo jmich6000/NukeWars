@@ -227,6 +227,8 @@ export enum UnitType {
   Train = "Train",
   Factory = "Factory",
   MaterialFactory = "Material Factory",
+  Submarine = "Submarine",
+  Frigate = "Frigate",
 }
 
 export enum TrainType {
@@ -249,6 +251,8 @@ export const BuildableAttacks = unitTypeGroup([
   UnitType.HydrogenBomb,
   UnitType.MIRV,
   UnitType.Warship,
+  UnitType.Submarine,
+  UnitType.Frigate,
   UnitType.Drone,
   UnitType.CruiseMissile,
 ] as const);
