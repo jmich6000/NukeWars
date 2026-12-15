@@ -101,6 +101,16 @@ export interface UnitParamsMap {
     trajectory: TileRef[];
   };
 
+  [UnitType.Drone]: {
+    targetTile?: number;
+    trajectory: TileRef[];
+  };
+
+  [UnitType.CruiseMissile]: {
+    targetTile?: number;
+    trajectory: TileRef[];
+  };
+
   [UnitType.TradeShip]: {
     targetUnit: Unit;
     lastSetSafeFromPirates?: number;
