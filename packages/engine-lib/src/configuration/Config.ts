@@ -168,8 +168,14 @@ export class Config {
   SAMCooldown(): number {
     return 90;
   }
+  AdvancedSAMCooldown(): number {
+    return 35;
+  }
   SiloCooldown(): number {
     return 90;
+  }
+  AdvancedLaunchpadCooldown(): number {
+    return 45;
   }
 
   defensePostRange(): number {
@@ -463,6 +469,34 @@ export class Config {
 
   maxSamRange(): number {
     return 150;
+  }
+
+  advancedSamRange(level: number): number {
+    return this.maxAdvancedSamRange() - 840 / (level + 5);
+  }
+
+  maxAdvancedSamRange(): number {
+    return 360;
+  }
+
+  advancedSamMissileSpeed(): number {
+    return 22;
+  }
+
+  radarTowerRange(): number {
+    return 220;
+  }
+
+  laserAirDefenseRange(): number {
+    return 220;
+  }
+
+  laserAirDefenseCooldown(): number {
+    return 8;
+  }
+
+  laserAirDefenseDamage(): number {
+    return 1;
   }
 
   structureMinDist(): number {
