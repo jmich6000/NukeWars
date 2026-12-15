@@ -23,6 +23,7 @@ import { logger } from "./Logger";
 import { MapPlaylist } from "./MapPlaylist";
 import { fetchMapWeights, MAP_WEIGHTS_POLL_MS } from "./MapWeights";
 import { MasterLobbyService } from "./MasterLobbyService";
+import { attachPeerHostedSignalling } from "./PeerHostedSignalling";
 import { setNoStoreHeaders } from "./NoStoreHeaders";
 import { startPolling } from "./PollingLoop";
 import { renderAppShell } from "./RenderHtml";
@@ -283,6 +284,12 @@ export async function startMaster() {
       `Restarted worker ${workerId} (New PID: ${newWorker.process.pid})`,
     );
   });
+  // Private browser-hosted matches use this endpoint only to discover peers
+  // and exchange WebRTC setup messages. Gameplay remains on peer data channels.
+  const closePeerHostedSignalling = attachPeerHostedSignalling(server, log);
+  process.once("SIGTERM", closePeerHostedSignalling);
+  process.once("SIGINT", closePeerHostedSignalling);
+
   const PORT = 3000;
   server.listen(PORT, () => {
     log.info(`Master HTTP server listening on port ${PORT}`);
