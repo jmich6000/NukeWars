@@ -16,6 +16,42 @@ import { setup } from "../util/Setup";
 // under-construction units, double-counting them and defeating that Math.min —
 // a captured city plus a first city under construction showed 500k (3rd-city
 // price) instead of 250k.
+describe("Material Factory progressive cost", () => {
+  let game: Game;
+  let player: Player;
+  const builderInfo = new PlayerInfo(
+    "builder",
+    PlayerType.Human,
+    null,
+    "material_factory_builder",
+  );
+
+  beforeEach(async () => {
+    game = await setup(
+      "plains",
+      { infiniteGold: false, instantBuild: false, infiniteTroops: true },
+      [builderInfo],
+    );
+    player = game.player(builderInfo.id);
+    player.conquer(game.ref(0, 10));
+    player.addGold(200_000_000n);
+  });
+
+  test("costs 5m, then 10m for the next three, then 25m", () => {
+    const costs = [5_000_000n, 10_000_000n, 10_000_000n, 10_000_000n, 25_000_000n];
+    for (const expected of costs) {
+      expect(
+        game.unitInfo(UnitType.MaterialFactory).cost(game, player),
+      ).toBe(expected);
+      player.buildUnit(
+        UnitType.MaterialFactory,
+        game.ref(0, 10),
+        {},
+      );
+    }
+  });
+});
+
 describe("Structure cost while under construction", () => {
   let game: Game;
   let player: Player;
