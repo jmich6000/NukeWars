@@ -139,7 +139,7 @@ class SAMTargetingSystem {
     const curIdx = unit.trajectoryIndex();
     const waitTicks = unit.nukeState().waitTicks ?? 0;
     const maxIdx = trajectory.length - 2;
-    const maxSamRangeSq = this.mg.config().maxSamRange() ** 2;
+    const maxSamRangeSq = this.mg.config().maxSamRangeFor(this.sam.type()) ** 2;
     let minDistSq = Infinity;
     let closestTile = samTile;
     let incSteps = 0;
@@ -264,7 +264,7 @@ class SAMTargetingSystem {
 
   public getValidTargets(ticks: number): Target[] {
     const samTile = this.sam.tile();
-    const detectionRange = this.mg.config().maxSamRange() * 4;
+    const detectionRange = this.mg.config().maxSamRangeFor(this.sam.type()) * 4;
     const nukes = this.mg.nearbyUnits(
       samTile,
       detectionRange,
@@ -371,7 +371,7 @@ export class SAMLauncherExecution implements Execution {
     while (this.sam.missileTimerQueue().length > 0) {
       const frontTime = this.sam.missileTimerQueue()[0];
       const cooldown =
-        this.mg.config().SAMCooldown() - (this.mg.ticks() - frontTime);
+        this.mg.config().samCooldown(this.sam.type()) - (this.mg.ticks() - frontTime);
 
       if (cooldown > 0) {
         break;
