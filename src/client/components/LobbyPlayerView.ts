@@ -76,6 +76,7 @@ export class LobbyTeamView extends LitElement {
     clientID: string,
     teamIndex: number,
   ) => void;
+  @property({ type: Boolean }) selectOwnTeamOnly: boolean = false;
   @property({ type: Function }) onToggleNameReveal?: (clientID: string) => void;
   @property({ type: Array }) nameReveals: string[] = [];
   @property({ type: Boolean }) anonymizeNames: boolean = false;
@@ -259,6 +260,7 @@ export class LobbyTeamView extends LitElement {
   private renderTeamSelector(client: ClientInfo) {
     if (
       !this.onSelectTeam ||
+      (this.selectOwnTeamOnly && !this.isCurrentPlayer(client)) ||
       this.gameMode !== GameMode.Team ||
       this.teamCount === HumansVsNations ||
       this.teamPreview.length === 0
