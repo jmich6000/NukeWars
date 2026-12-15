@@ -50,7 +50,7 @@ class SAMTargetingSystem {
     private readonly mg: Game,
     private readonly sam: Unit,
   ) {
-    this.missileSpeed = this.mg.config().defaultSamMissileSpeed();
+    this.missileSpeed = this.mg.config().samMissileSpeed(this.sam.type());
     this.isTargetableNearbyUnit = this.isTargetableNearbyUnit.bind(this);
   }
 
