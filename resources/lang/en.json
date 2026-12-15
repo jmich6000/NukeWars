@@ -1774,6 +1774,7 @@
   "host_modal": {
     "anonymous_players": "Anonymous players",
     "assigned_teams": "Assigned Teams",
+    "choose_team": "Choose your team",
     "auto_start_timer": "Time until the game starts automatically",
     "crowd_control": "Crowd Control",
     "crowded": "Crowded modifier",
