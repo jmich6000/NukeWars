@@ -18,6 +18,7 @@ export const DEFAULT_MAX_PEERS_PER_ROOM = 16;
 export type PeerRoomErrorCode =
   | "room_not_found"
   | "room_full"
+  | "server_full"
   | "peer_not_found"
   | "invalid_signal_route"
   | "invite_token_collision";
@@ -114,7 +115,7 @@ export class PeerHostedRooms {
   createRoom(displayName: string): PeerRoomResult<CreatedPeerRoom> {
     this.removeExpiredRooms();
     if (this.rooms.size >= this.maxRooms) {
-      return { ok: false, code: "room_full" };
+      return { ok: false, code: "server_full" };
     }
 
     const name = PeerDisplayNameSchema.safeParse(displayName);
