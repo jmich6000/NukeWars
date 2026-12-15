@@ -129,6 +129,8 @@ export class UnitImpl implements Unit {
       case UnitType.AdvancedSAM:
       case UnitType.LAD:
       case UnitType.AdvancedLaunchpad:
+      case UnitType.Submarine:
+      case UnitType.Frigate:
         this.mg.stats().unitBuild(_owner, this._type);
     }
   }
