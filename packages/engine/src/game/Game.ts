@@ -114,6 +114,8 @@ export interface UnitParamsMap {
 
   [UnitType.Factory]: Record<string, never>;
 
+  [UnitType.MaterialFactory]: Record<string, never>;
+
   [UnitType.MissileSilo]: Record<string, never>;
 
   [UnitType.DefensePost]: Record<string, never>;
