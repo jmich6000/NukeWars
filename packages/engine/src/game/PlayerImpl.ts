@@ -1639,6 +1639,8 @@ export class PlayerImpl implements Player {
         return this.nukeSpawn(targetTile, unitType);
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb:
+      case UnitType.Drone:
+      case UnitType.CruiseMissile:
         return this.nukeSpawn(targetTile, unitType);
       case UnitType.MIRVWarhead:
         return targetTile;
@@ -1725,7 +1727,7 @@ export class PlayerImpl implements Player {
     );
     const advancedOnly =
       nukeType === UnitType.Drone || nukeType === UnitType.CruiseMissile;
-    const basicRange = mg.width() * 0.45;
+    const basicRange = mg.width() * 0.24;
     const basicRangeSquared = basicRange * basicRange;
     const readySilos = advancedOnly
       ? []
