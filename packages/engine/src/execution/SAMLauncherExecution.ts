@@ -355,7 +355,12 @@ class SAMTargetingSystem {
       if (cached !== undefined) {
         cached.lastSeenTick = ticks;
 
-        if (cached.tick === -2 || cached.tick === -1) continue;
+        if (cached.tick === -2 || cached.tick === -1) {
+          if (!withinRadarDetection) continue;
+          // A newly built radar can make a previously unreachable trajectory
+          // visible to this SAM; discard the stale negative cache and retry.
+          this.precomputedNukes.delete(id);
+        }
 
         if (cached.tick === ticks || cached.tick === ticks + 1) {
           targets.push({ tile: cached.tile, unit: nuke.unit });
