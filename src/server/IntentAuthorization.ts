@@ -136,6 +136,18 @@ export function authorizeIntent(
     // scenario, so it can't be set, switched or cleared once listed. The
     // host's entitlement and the player count are checked in handleIntent,
     // which has the roster.
+    case "select_team":
+      if (actor.isAdminBot) {
+        return { status: 400, error: "intent not permitted for admin bot" };
+      }
+      if (game.isPublic || game.isListed) {
+        return { status: 403, error: "team selection is only available in private lobbies" };
+      }
+      if (game.hasStarted) {
+        return { status: 409, error: "game already started" };
+      }
+      return null;
+
     case "set_lobby_scenario":
       if (!actor.isLobbyCreator) {
         return {
