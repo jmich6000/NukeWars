@@ -109,7 +109,7 @@ describe("peer-hosted WebSocket signalling endpoint", () => {
     send(guest, {
       type: "signal",
       version: P2P_PROTOCOL_VERSION,
-      toPeerId: joined.self.peerId,
+      toPeerId: created.self.peerId,
       signal: {
         kind: "description",
         description: {
@@ -118,11 +118,15 @@ describe("peer-hosted WebSocket signalling endpoint", () => {
         },
       },
     });
-    // Guests cannot signal other guests; the rejected response is returned
-    // to the sender and the host receives no guest-to-guest message.
-    const rejected = await nextMessage(guest);
-    expect(rejected.type).toBe("error");
-    expect(forwardedPromise).toBeInstanceOf(Promise);
+    const forwarded = await forwardedPromise;
+    expect(forwarded).toMatchObject({
+      type: "signal",
+      fromPeerId: joined.self.peerId,
+      signal: {
+        kind: "description",
+        description: { type: "offer" },
+      },
+    });
   });
 
   test("rejects unknown invite tokens with a useful error", async () => {
