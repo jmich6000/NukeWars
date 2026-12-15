@@ -63,6 +63,13 @@ export class PeerHostedConnection {
   private room: PeerHostedRoom | null = null;
   private pendingInviteToken: InviteToken | null = null;
   private readonly peerConnections = new Map<string, PeerConnectionEntry>();
+  private readonly dataListeners = new Set<
+    (peerId: string, message: unknown) => void
+  >();
+  private readonly peerJoinedListeners = new Set<
+    (peer: PeerDescriptor) => void
+  >();
+  private readonly peerLeftListeners = new Set<(peerId: string) => void>();
   private closed = false;
   private roomPromise:
     | {
@@ -110,6 +117,23 @@ export class PeerHostedConnection {
 
   getRoom(): PeerHostedRoom | null {
     return this.room;
+  }
+
+  subscribeData(
+    listener: (peerId: string, message: unknown) => void,
+  ): () => void {
+    this.dataListeners.add(listener);
+    return () => this.dataListeners.delete(listener);
+  }
+
+  subscribePeerJoined(listener: (peer: PeerDescriptor) => void): () => void {
+    this.peerJoinedListeners.add(listener);
+    return () => this.peerJoinedListeners.delete(listener);
+  }
+
+  subscribePeerLeft(listener: (peerId: string) => void): () => void {
+    this.peerLeftListeners.add(listener);
+    return () => this.peerLeftListeners.delete(listener);
   }
 
   connectedPeers(): string[] {
@@ -200,7 +224,7 @@ export class PeerHostedConnection {
           new Error("The lobby signalling connection was closed."),
         );
         this.roomPromise = undefined;
-        this.callbacks.onSignallingDisconnected?.();
+        if (!this.closed) this.callbacks.onSignallingDisconnected?.();
       }
     });
     await new Promise<void>((resolve, reject) => {
@@ -293,7 +317,18 @@ export class PeerHostedConnection {
     }
 
     if (message.type === "peer_joined") {
+      if (this.room) {
+        this.room.peers = [
+          ...this.room.peers.filter(
+            (peer) => peer.peerId !== message.peer.peerId,
+          ),
+          message.peer,
+        ];
+      }
       this.callbacks.onPeerJoined?.(message.peer);
+      for (const listener of this.peerJoinedListeners) {
+        listener(message.peer);
+      }
       if (this.room?.self.role === "host") {
         await this.ensurePeerConnection(message.peer.peerId, true);
       }
@@ -304,7 +339,13 @@ export class PeerHostedConnection {
       this.peerConnections.get(message.peerId)?.channel?.close();
       this.peerConnections.get(message.peerId)?.connection.close();
       this.peerConnections.delete(message.peerId);
+      if (this.room) {
+        this.room.peers = this.room.peers.filter(
+          (peer) => peer.peerId !== message.peerId,
+        );
+      }
       this.callbacks.onPeerLeft?.(message.peerId);
+      for (const listener of this.peerLeftListeners) listener(message.peerId);
       return;
     }
 
@@ -400,7 +441,11 @@ export class PeerHostedConnection {
     };
     channel.onmessage = (event) => {
       try {
-        this.callbacks.onData?.(peerId, JSON.parse(String(event.data)));
+        const message = JSON.parse(String(event.data));
+        this.callbacks.onData?.(peerId, message);
+        for (const listener of this.dataListeners) {
+          listener(peerId, message);
+        }
       } catch {
         this.callbacks.onError?.("A peer sent an invalid game message.");
       }
@@ -446,12 +491,18 @@ export class PeerHostedConnection {
 
   private sendPeerSignal(peerId: string, signal: PeerSignal): void {
     if (!this.room) return;
-    this.sendSignalling({
-      type: "signal",
-      version: P2P_PROTOCOL_VERSION,
-      toPeerId: peerId,
-      signal,
-    });
+    try {
+      this.sendSignalling({
+        type: "signal",
+        version: P2P_PROTOCOL_VERSION,
+        toPeerId: peerId,
+        signal,
+      });
+    } catch (error) {
+      this.callbacks.onError?.(
+        error instanceof Error ? error.message : "Could not send connection setup.",
+      );
+    }
   }
 
   private startHeartbeat(): void {
