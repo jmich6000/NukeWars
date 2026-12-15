@@ -177,6 +177,14 @@ export class Config {
     return 240;
   }
 
+  ladRange(): number {
+    return this.maxSamRangeFor(UnitType.AdvancedSAM);
+  }
+
+  ladCooldown(): number {
+    return 20;
+  }
+
   samRangeFor(type: UnitType, level: number): number {
     return type === UnitType.AdvancedSAM
       ? this.maxSamRangeFor(type) - 600 / (level + 5)
