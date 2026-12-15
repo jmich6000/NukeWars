@@ -14,7 +14,12 @@
  */
 
 import type { UnitState } from "../../types";
-import { UT_SAM_LAUNCHER } from "../../types";
+import {
+  UT_ADVANCED_SAM,
+  UT_LAD,
+  UT_RADAR_TOWER,
+  UT_SAM_LAUNCHER,
+} from "../../types";
 import { DynamicInstanceBuffer } from "../DynamicBuffer";
 import type { RenderSettings } from "../RenderSettings";
 import { createProgram } from "../utils/GlUtils";
@@ -26,6 +31,9 @@ import vertSrc from "../shaders/sam-radius/sam-radius.vert.glsl?raw";
 const TWO_PI = Math.PI * 2;
 const EPS = 1e-9;
 const TICK_INTERVAL_MS = 100;
+const ADVANCED_SAM_RADIUS = 200;
+const RADAR_TOWER_RADIUS = 240;
+const LAD_RADIUS = 300;
 
 // Per-instance: x, y, radius, r, g, b, alpha, arcStart, arcEnd, spin
 const FLOATS_PER_INSTANCE = 10;
@@ -373,24 +381,49 @@ export class SAMRadiusPass {
     this.hasUpgradingSAM = this.dirtyGroups.size > 0;
 
     for (const u of structures.values()) {
-      if (u.unitType !== UT_SAM_LAUNCHER || !u.isActive) continue;
+      if (!u.isActive) continue;
+      const isLauncher = u.unitType === UT_SAM_LAUNCHER;
+      const fixedRadius =
+        u.unitType === UT_ADVANCED_SAM
+          ? ADVANCED_SAM_RADIUS
+          : u.unitType === UT_RADAR_TOWER
+            ? RADAR_TOWER_RADIUS
+            : u.unitType === UT_LAD
+              ? LAD_RADIUS
+              : undefined;
+      if (!isLauncher && fixedRadius === undefined) continue;
+
       const isFriendly =
         u.ownerID === this.localPlayerID || this.allies.has(u.ownerID);
       const bg = this.getSAMBaseGroup(u, isFriendly);
       const color = this.getSAMColor(u.ownerID, isFriendly);
       const x = u.pos % w;
       const y = (u.pos - x) / w;
-      this.pushSAMCircles(
-        circles,
-        u,
-        x,
-        y,
-        color,
-        bg,
-        continuousTick,
-        isFriendly,
-        this.dirtyGroups.has(bg),
-      );
+      if (isLauncher) {
+        this.pushSAMCircles(
+          circles,
+          u,
+          x,
+          y,
+          color,
+          bg,
+          continuousTick,
+          isFriendly,
+          this.dirtyGroups.has(bg),
+        );
+      } else {
+        circles.push({
+          x,
+          y,
+          radius: fixedRadius!,
+          r: color[0],
+          g: color[1],
+          b: color[2],
+          alpha: isFriendly ? 1.0 : 0.35,
+          group: bg * 2,
+          spin: isFriendly ? 1.0 : 0.0,
+        });
+      }
     }
     return circles;
   }
