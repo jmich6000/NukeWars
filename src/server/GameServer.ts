@@ -21,7 +21,7 @@ import {
   Turn,
   Winner,
 } from "@openfront/engine-api/Schemas";
-import { adjustForTeams } from "@openfront/engine-lib/game/TeamAssignment";
+import { adjustForTeams, resolveTeamBounds } from "@openfront/engine-lib/game/TeamAssignment";
 import { isAdminRole } from "@openfront/shared/ApiSchemas";
 import { CloseCode, CloseReason } from "@openfront/shared/CloseCodes";
 import { GameEnv } from "@openfront/shared/configuration/Env";
@@ -606,6 +606,30 @@ export class GameServer {
 
       case "update_game_config": {
         this.updateGameConfig(stamped.config);
+        return finish({ status: 200 });
+      }
+
+      case "select_team": {
+        const client = this.clients.get(actor.clientID);
+        if (client === undefined) {
+          return finish({ status: 404, error: "player is no longer in the lobby" });
+        }
+        if (
+          this.gameConfig.gameMode !== GameMode.Team ||
+          this.gameConfig.gameType !== GameType.Private
+        ) {
+          return finish({ status: 403, error: "manual teams require a private team lobby" });
+        }
+        const playerCount = this.clients.players().length;
+        const totalPlayers =
+          playerCount +
+          nationCountForConfig(this.gameConfig, playerCount, this.customMapNations);
+        const bounds = resolveTeamBounds(this.gameConfig.playerTeams ?? 2, totalPlayers);
+        if (bounds === null || stamped.teamIndex >= bounds.numTeams) {
+          return finish({ status: 400, error: "selected team does not exist" });
+        }
+        client.selectedTeamIndex = stamped.teamIndex;
+        this.broadcastLobbyInfo();
         return finish({ status: 200 });
       }
 
@@ -1746,7 +1770,7 @@ export class GameServer {
       clientID: c.clientID,
       username: c.username,
       clanTag: this.startClanTag(c),
-      teamIndex: this.matchmakingTeamIndex(c) ?? null,
+      teamIndex: this.matchmakingTeamIndex(c) ?? c.selectedTeamIndex ?? null,
     }));
     return resolveTeamIndices(
       teamClients,
@@ -1923,7 +1947,9 @@ export class GameServer {
 
   private teamIndex(c: Client): number | undefined {
     return (
-      this.matchmakingTeamIndex(c) ?? this.startTeamIndices?.get(c.clientID)
+      this.matchmakingTeamIndex(c) ??
+      this.startTeamIndices?.get(c.clientID) ??
+      c.selectedTeamIndex
     );
   }
 
