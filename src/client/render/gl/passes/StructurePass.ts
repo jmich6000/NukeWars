@@ -21,6 +21,10 @@ import {
   UT_FACTORY,
   UT_MATERIAL_FACTORY,
   UT_MISSILE_SILO,
+  UT_RADAR_TOWER,
+  UT_ADVANCED_SAM,
+  UT_LASER_AIR_DEFENSE,
+  UT_ADVANCED_LAUNCHPAD,
   UT_PORT,
   UT_SAM_LAUNCHER,
 } from "../../types";
@@ -154,6 +158,17 @@ export class StructurePass {
           header.unitTypes[i],
           STRUCTURE_ORDER.indexOf(UT_FACTORY),
         );
+      } else {
+        const aliasColumn: Partial<Record<string, number>> = {
+          [UT_RADAR_TOWER]: STRUCTURE_ORDER.indexOf(UT_SAM_LAUNCHER),
+          [UT_ADVANCED_SAM]: STRUCTURE_ORDER.indexOf(UT_SAM_LAUNCHER),
+          [UT_LASER_AIR_DEFENSE]: STRUCTURE_ORDER.indexOf(UT_DEFENSE_POST),
+          [UT_ADVANCED_LAUNCHPAD]: STRUCTURE_ORDER.indexOf(UT_MISSILE_SILO),
+        };
+        const alias = aliasColumn[header.unitTypes[i]];
+        if (alias !== undefined) {
+          this.typeToAtlasCol.set(header.unitTypes[i], alias);
+        }
       }
     }
 
