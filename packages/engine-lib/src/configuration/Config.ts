@@ -168,6 +168,24 @@ export class Config {
   SAMCooldown(): number {
     return 90;
   }
+
+  samCooldown(type: UnitType): number {
+    return type === UnitType.AdvancedSAM ? Math.floor(this.SAMCooldown() / 3) : this.SAMCooldown();
+  }
+
+  radarRange(): number {
+    return 240;
+  }
+
+  samRangeFor(type: UnitType, level: number): number {
+    return type === UnitType.AdvancedSAM
+      ? this.maxSamRangeFor(type) - 600 / (level + 5)
+      : this.samRange(level);
+  }
+
+  maxSamRangeFor(type: UnitType): number {
+    return type === UnitType.AdvancedSAM ? 300 : this.maxSamRange();
+  }
   SiloCooldown(): number {
     return 90;
   }
