@@ -125,6 +125,10 @@ export class UnitImpl implements Unit {
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.MaterialFactory:
+      case UnitType.RadarTower:
+      case UnitType.AdvancedSAM:
+      case UnitType.LAD:
+      case UnitType.AdvancedLaunchpad:
         this.mg.stats().unitBuild(_owner, this._type);
     }
   }
