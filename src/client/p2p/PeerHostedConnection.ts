@@ -76,6 +76,8 @@ export class PeerHostedConnection {
       state: RTCPeerConnectionState | RTCDataChannelState,
     ) => void
   >();
+  private readonly errorListeners = new Set<(message: string) => void>();
+  private readonly signallingDisconnectListeners = new Set<() => void>();
   private closed = false;
   private roomPromise:
     | {
@@ -150,6 +152,16 @@ export class PeerHostedConnection {
   ): () => void {
     this.connectionStateListeners.add(listener);
     return () => this.connectionStateListeners.delete(listener);
+  }
+
+  subscribeError(listener: (message: string) => void): () => void {
+    this.errorListeners.add(listener);
+    return () => this.errorListeners.delete(listener);
+  }
+
+  subscribeSignallingDisconnected(listener: () => void): () => void {
+    this.signallingDisconnectListeners.add(listener);
+    return () => this.signallingDisconnectListeners.delete(listener);
   }
 
   connectedPeers(): string[] {
@@ -279,7 +291,10 @@ export class PeerHostedConnection {
           new Error("The lobby signalling connection was closed."),
         );
         this.roomPromise = undefined;
-        if (!this.closed) this.callbacks.onSignallingDisconnected?.();
+        if (!this.closed) {
+          this.callbacks.onSignallingDisconnected?.();
+          for (const listener of this.signallingDisconnectListeners) listener();
+        }
       }
     });
     await new Promise<void>((resolve, reject) => {
@@ -328,17 +343,24 @@ export class PeerHostedConnection {
       raw = JSON.parse(String(event.data));
     } catch {
       this.callbacks.onError?.("The lobby service sent an unreadable message.");
+      for (const listener of this.errorListeners) {
+        listener("The lobby service sent an unreadable message.");
+      }
       return;
     }
     const parsed = SignallingServerMessageSchema.safeParse(raw);
     if (!parsed.success) {
       this.callbacks.onError?.("The lobby service sent an unsupported message.");
+      for (const listener of this.errorListeners) {
+        listener("The lobby service sent an unsupported message.");
+      }
       return;
     }
     this.handleSignallingMessage(parsed.data).catch((error: unknown) => {
-      this.callbacks.onError?.(
-        error instanceof Error ? error.message : "The peer connection failed.",
-      );
+      const message =
+        error instanceof Error ? error.message : "The peer connection failed.";
+      this.callbacks.onError?.(message);
+      for (const listener of this.errorListeners) listener(message);
     });
   }
 
@@ -413,6 +435,7 @@ export class PeerHostedConnection {
 
     if (message.type === "error") {
       this.callbacks.onError?.(message.message);
+      for (const listener of this.errorListeners) listener(message.message);
       this.roomPromise?.reject(new Error(message.message));
       this.roomPromise = undefined;
     }
