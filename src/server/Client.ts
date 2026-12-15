@@ -37,6 +37,9 @@ export class Client {
   // priority instead of Roster.connected array order.
   public seatOrder: number = 0;
 
+  // A player's own team choice in a private team lobby; undefined uses auto-balance.
+  public selectedTeamIndex: number | undefined = undefined;
+
   // Timestamp when stale-client prune disconnected this client, if any.
   public prunedAt: number | undefined = undefined;
 
