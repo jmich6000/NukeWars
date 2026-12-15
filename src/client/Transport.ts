@@ -56,6 +56,7 @@ import {
   SendKickPlayerIntentEvent,
   SendSetLobbyMapEvent,
   SendSetLobbyScenarioEvent,
+  SendSetLobbyTeamEvent,
   SendSpectateEvent,
   SendToggleGameStartTimer,
   SendUpdateGameConfigIntentEvent,
@@ -397,6 +398,14 @@ export class Transport {
 
     this.subscribe(SendKickPlayerIntentEvent, (e) =>
       this.onSendKickPlayerIntent(e),
+    );
+
+    this.subscribe(SendSetLobbyTeamEvent, (e) =>
+      this.sendIntent({
+        type: "set_lobby_team",
+        targetClientID: e.targetClientID,
+        teamIndex: e.teamIndex,
+      }),
     );
 
     this.subscribe(SendUpdateGameConfigIntentEvent, (e) =>
