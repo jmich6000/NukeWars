@@ -39,6 +39,8 @@ import {
   SMOOTHED_NUKE_TYPES,
   TrainType,
   UT_ATOM_BOMB,
+  UT_CRUISE_MISSILE,
+  UT_DRONE,
   UT_HYDROGEN_BOMB,
   UT_MIRV,
   UT_MIRV_WARHEAD,
@@ -131,6 +133,7 @@ const TRAIN_CARRIAGE_LOADED_COL = UNIT_ORDER.indexOf("TrainCarriageLoaded");
 /** Nuke + warhead types — rendered with flickering hot colors */
 const FLICKER_TYPES: ReadonlySet<string> = new Set([
   UT_ATOM_BOMB,
+  UT_CRUISE_MISSILE,
   UT_HYDROGEN_BOMB,
   UT_MIRV,
   UT_MIRV_WARHEAD,
@@ -142,6 +145,8 @@ const FLICKER_TYPES: ReadonlySet<string> = new Set([
  *  Ground/sea units (boats, trains) render below structures. */
 const MISSILE_TYPES: ReadonlySet<string> = new Set([
   UT_ATOM_BOMB,
+  UT_CRUISE_MISSILE,
+  UT_DRONE,
   UT_HYDROGEN_BOMB,
   UT_MIRV,
   UT_SAM_MISSILE,
@@ -286,6 +291,9 @@ export class UnitPass {
         this.typeToAtlasCol.set(header.unitTypes[i], col);
       }
     }
+    // Use existing sprites until NukeWars has a dedicated projectile atlas.
+    this.typeToAtlasCol.set(UT_DRONE, UNIT_ORDER.indexOf(UT_TRANSPORT));
+    this.typeToAtlasCol.set(UT_CRUISE_MISSILE, UNIT_ORDER.indexOf(UT_ATOM_BOMB));
 
     // Compile shaders
     this.program = createProgram(
