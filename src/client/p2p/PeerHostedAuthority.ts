@@ -1,0 +1,330 @@
+import {
+  ClientID,
+  GameConfig,
+  GameConfigPatch,
+  GameID,
+  GameStartInfo,
+  Intent,
+  StampedIntent,
+  Turn,
+} from "@openfront/engine-api/Schemas";
+import {
+  GameConfigSchema,
+  GameConfigPatchSchema,
+} from "@openfront/engine-api/Schemas";
+import { EventBus } from "@openfront/shared/EventBus";
+import {
+  GameInfo,
+  LobbyInfoEvent,
+  ServerMessage,
+  WireGameStartInfo,
+} from "@openfront/shared/WireSchemas";
+import {
+  PeerHostedClientMessageSchema,
+  PeerHostedServerMessage,
+} from "@openfront/shared/PeerHostedProtocol";
+import { generateID, toWireGameStartInfo } from "@openfront/shared/SharedUtil";
+import { PeerHostedConnection } from "./PeerHostedConnection";
+
+export interface PeerHostedPlayer {
+  clientID: ClientID;
+  peerId: string | null;
+  username: string;
+  clanTag: string | null;
+  isLobbyCreator?: boolean;
+}
+
+export interface PeerHostedAuthorityOptions {
+  connection: PeerHostedConnection;
+  eventBus: EventBus;
+  gameID: GameID;
+  gameConfig: GameConfig;
+  hostName: string;
+  hostClanTag: string | null;
+  hostClientID?: ClientID;
+  lobbyCreatedAt?: number;
+  turnIntervalMs?: number;
+  onLocalMessage: (message: ServerMessage) => void;
+}
+
+/**
+ * Host-browser authority for a private friends match.
+ *
+ * It assigns client IDs, emits lobby snapshots, stamps guest intents, and
+ * publishes one ordered turn stream to the host and every connected guest.
+ * Each browser still executes those turns in its own existing engine worker.
+ *
+ * This class is intentionally private-match-only. It is not a trusted
+ * authority for ranked play: the host controls the browser running it.
+ */
+export class PeerHostedAuthority {
+  readonly hostClientID: ClientID;
+  private gameConfig: GameConfig;
+  private readonly players = new Map<ClientID, PeerHostedPlayer>();
+  private readonly peerToClient = new Map<string, ClientID>();
+  private readonly intents: StampedIntent[] = [];
+  private readonly turns: Turn[] = [];
+  private readonly startedAt: number;
+  private started = false;
+  private paused = false;
+  private turnTimer: ReturnType<typeof setInterval> | null = null;
+  private unsubscribeData: (() => void) | null = null;
+  private unsubscribePeerLeft: (() => void) | null = null;
+
+  constructor(private readonly options: PeerHostedAuthorityOptions) {
+    this.hostClientID = options.hostClientID ?? generateID();
+    this.gameConfig = GameConfigSchema.parse(options.gameConfig);
+    this.startedAt = options.lobbyCreatedAt ?? Date.now();
+
+    this.players.set(this.hostClientID, {
+      clientID: this.hostClientID,
+      peerId: null,
+      username: options.hostName,
+      clanTag: options.hostClanTag,
+      isLobbyCreator: true,
+    });
+
+    this.unsubscribeData = options.connection.subscribeData(
+      (peerId, payload) => this.onPeerData(peerId, payload),
+    );
+    this.unsubscribePeerLeft = options.connection.subscribePeerLeft(
+      (peerId) => this.onPeerLeft(peerId),
+    );
+    this.publishLobby();
+  }
+
+  getPlayers(): PeerHostedPlayer[] {
+    return [...this.players.values()];
+  }
+
+  getGameConfig(): GameConfig {
+    return this.gameConfig;
+  }
+
+  updateGameConfig(patch: GameConfigPatch): void {
+    if (this.started) {
+      throw new Error("Game settings cannot change after the match starts.");
+    }
+    const parsed = GameConfigPatchSchema.safeParse(patch);
+    if (!parsed.success) {
+      throw new Error("The game settings update was invalid.");
+    }
+    this.gameConfig = GameConfigSchema.parse({
+      ...this.gameConfig,
+      ...parsed.data,
+    });
+    this.publishLobby();
+  }
+
+  startGame(): WireGameStartInfo {
+    if (this.started) {
+      throw new Error("This match has already started.");
+    }
+    const gameStartInfo: GameStartInfo = {
+      gameID: this.options.gameID,
+      lobbyCreatedAt: this.startedAt,
+      config: this.gameConfig,
+      players: [...this.players.values()].map((player) => ({
+        clientID: player.clientID,
+        username: player.username,
+        clanTag: player.clanTag,
+        ...(player.isLobbyCreator ? { isLobbyCreator: true } : {}),
+      })),
+    };
+    const wireInfo = toWireGameStartInfo(gameStartInfo);
+    this.started = true;
+
+    this.sendServerMessageToAll((clientID) => ({
+      type: "start",
+      gameStartInfo: wireInfo,
+      turns: [],
+      lobbyCreatedAt: this.startedAt,
+      myClientID: clientID,
+    }));
+    this.turnTimer = setInterval(
+      () => this.endTurn(),
+      this.options.turnIntervalMs ?? 100,
+    );
+    return wireInfo;
+  }
+
+  receiveLocalIntent(intent: Intent): void {
+    if (!this.started) {
+      if (intent.type === "update_game_config") {
+        this.updateGameConfig(intent);
+      }
+      return;
+    }
+    this.acceptIntent(this.hostClientID, intent);
+  }
+
+  dispose(): void {
+    if (this.turnTimer !== null) {
+      clearInterval(this.turnTimer);
+      this.turnTimer = null;
+    }
+    this.unsubscribeData?.();
+    this.unsubscribeData = null;
+    this.unsubscribePeerLeft?.();
+    this.unsubscribePeerLeft = null;
+  }
+
+  private onPeerData(peerId: string, payload: unknown): void {
+    const parsed = PeerHostedClientMessageSchema.safeParse(payload);
+    if (!parsed.success) {
+      return;
+    }
+    const message = parsed.data;
+
+    if (message.type === "hello") {
+      if (this.started || this.peerToClient.has(peerId)) return;
+      const clientID = generateID();
+      this.peerToClient.set(peerId, clientID);
+      this.players.set(clientID, {
+        clientID,
+        peerId,
+        username: message.username,
+        clanTag: message.clanTag,
+      });
+      this.publishLobby();
+      return;
+    }
+
+    const clientID = this.peerToClient.get(peerId);
+    if (clientID === undefined) return;
+
+    if (message.type === "intent") {
+      if (this.started) this.acceptIntent(clientID, message.intent);
+      return;
+    }
+
+    if (message.type === "rejoin" && this.started) {
+      const turns = this.turns.slice(message.lastTurn);
+      const gameStartInfo = this.getWireGameStartInfo();
+      this.sendPeerMessage(peerId, {
+        type: "server_message",
+        version: 1,
+        message: {
+          type: "start",
+          gameStartInfo,
+          turns,
+          lobbyCreatedAt: this.startedAt,
+          myClientID: clientID,
+        },
+      });
+    }
+  }
+
+  private onPeerLeft(peerId: string): void {
+    const clientID = this.peerToClient.get(peerId);
+    if (clientID === undefined) return;
+    this.peerToClient.delete(peerId);
+    this.players.delete(clientID);
+    this.publishLobby();
+  }
+
+  private acceptIntent(clientID: ClientID, intent: Intent): void {
+    if (intent.type === "toggle_pause") {
+      if (intent.paused) {
+        this.intents.push({ ...intent, clientID });
+        this.endTurn();
+        this.paused = true;
+      } else {
+        this.paused = false;
+        this.intents.push({ ...intent, clientID });
+        this.endTurn();
+      }
+      return;
+    }
+    if (this.paused) return;
+    this.intents.push({ ...intent, clientID });
+  }
+
+  private endTurn(): void {
+    if (!this.started || this.paused) return;
+    const turn: Turn = {
+      turnNumber: this.turns.length,
+      intents: this.intents.splice(0),
+    };
+    this.turns.push(turn);
+    this.options.onLocalMessage({ type: "turn", turn });
+    this.broadcastServerMessage({ type: "turn", turn });
+  }
+
+  private publishLobby(): void {
+    const lobby: GameInfo = {
+      gameID: this.options.gameID,
+      clients: [...this.players.values()].map((player) => ({
+        clientID: player.clientID,
+        username: player.username,
+        clanTag: player.clanTag,
+      })),
+      lobbyCreatorClientID: this.hostClientID,
+      serverTime: Date.now(),
+      gameConfig: this.gameConfig,
+    };
+    this.options.eventBus.emit(
+      new LobbyInfoEvent(lobby, this.hostClientID),
+    );
+
+    for (const [clientID, player] of this.players) {
+      if (player.peerId === null) continue;
+      this.sendPeerMessage(player.peerId, {
+        type: "lobby",
+        version: 1,
+        lobby,
+        myClientID: clientID,
+      });
+    }
+  }
+
+  private sendPeerMessage(
+    peerId: string,
+    message: PeerHostedServerMessage,
+  ): void {
+    this.options.connection.sendToPeer(peerId, message);
+  }
+
+  private broadcastServerMessage(
+    message: ServerMessage,
+  ): void {
+    for (const player of this.players.values()) {
+      if (player.peerId === null) continue;
+      this.sendPeerMessage(player.peerId, {
+        type: "server_message",
+        version: 1,
+        message,
+      });
+    }
+  }
+
+  private sendServerMessageToAll(
+    createMessage: (clientID: ClientID) => ServerMessage,
+  ): void {
+    const localMessage = createMessage(this.hostClientID);
+    this.options.onLocalMessage(localMessage);
+    for (const player of this.players.values()) {
+      if (player.peerId === null) continue;
+      this.sendPeerMessage(player.peerId, {
+        type: "server_message",
+        version: 1,
+        message: createMessage(player.clientID),
+      });
+    }
+  }
+
+  private getWireGameStartInfo(): WireGameStartInfo {
+    const info: GameStartInfo = {
+      gameID: this.options.gameID,
+      lobbyCreatedAt: this.startedAt,
+      config: this.gameConfig,
+      players: [...this.players.values()].map((player) => ({
+        clientID: player.clientID,
+        username: player.username,
+        clanTag: player.clanTag,
+        ...(player.isLobbyCreator ? { isLobbyCreator: true } : {}),
+      })),
+    };
+    return toWireGameStartInfo(info);
+  }
+}
