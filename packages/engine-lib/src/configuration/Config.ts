@@ -250,6 +250,20 @@ export class Config {
       case UnitType.MaterialFactory:
         info = { constructionDuration: this.instantBuild() ? 0 : 2 * 10 };
         break;
+      case UnitType.RadarTower:
+      case UnitType.LAD:
+        info = { constructionDuration: this.instantBuild() ? 0 : 5 * 10 };
+        break;
+      case UnitType.AdvancedSAM:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : SAM_CONSTRUCTION_TICKS,
+        };
+        break;
+      case UnitType.AdvancedLaunchpad:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : 10 * 10,
+        };
+        break;
       case UnitType.TransportShip:
       case UnitType.SAMMissile:
       case UnitType.AtomBomb:
