@@ -14,6 +14,8 @@
 export const UT_TRANSPORT = "Transport" as const;
 export const UT_TRADE_SHIP = "Trade Ship" as const;
 export const UT_WARSHIP = "Warship" as const;
+export const UT_SUBMARINE = "Submarine" as const;
+export const UT_FRIGATE = "Frigate" as const;
 export const UT_ATOM_BOMB = "Atom Bomb" as const;
 export const UT_HYDROGEN_BOMB = "Hydrogen Bomb" as const;
 export const UT_MIRV = "MIRV" as const;
@@ -122,6 +124,8 @@ export const ALL_UNIT_TYPES = [
   UT_SAM_LAUNCHER,
   UT_MISSILE_SILO,
   UT_TRAIN,
+  UT_SUBMARINE,
+  UT_FRIGATE,
   UT_DRONE,
   UT_CRUISE_MISSILE,
 ] as const;
