@@ -264,6 +264,7 @@ export class NukeExecution implements Execution {
         : [
             ...this.player.units(UnitType.MissileSilo),
             ...this.player.units(UnitType.AdvancedLaunchpad),
+            ...this.player.units(UnitType.Submarine),
           ].find((launcher) => launcher.tile() === spawn);
       // Stacked purchases launch several nukes across ticks; delay each missile
       // so launches from the same silo trail each other instead of overlapping,
