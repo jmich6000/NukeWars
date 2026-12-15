@@ -43,6 +43,18 @@ export function nationCountForConfig(
   );
 }
 
+/** Number of team slots for a lobby, including any nations. */
+export function teamCountForConfig(
+  gameConfig: GameConfig,
+  numHumans: number,
+  customMapNations = 0,
+): number {
+  const totalPlayers =
+    numHumans + nationCountForConfig(gameConfig, numHumans, customMapNations);
+  const bounds = resolveTeamBounds(gameConfig.playerTeams ?? 0, totalPlayers);
+  return bounds?.numTeams ?? 0;
+}
+
 /** Converts a lobby client into a human `PlayerInfo` for team assignment. */
 export function toTeamPlayerInfo(
   client: LobbyTeamClient,
