@@ -91,10 +91,38 @@ const buildTable: BuildItemDisplay[][] = [
       countable: true,
     },
     {
+      unitType: UnitType.AdvancedLaunchpad,
+      icon: missileSiloIcon,
+      description: "build_menu.desc.advanced_launchpad",
+      key: "unit_type.advanced_launchpad",
+      countable: true,
+    },
+    {
       unitType: UnitType.SAMLauncher,
       icon: samlauncherIcon,
       description: "build_menu.desc.sam_launcher",
       key: "unit_type.sam_launcher",
+      countable: true,
+    },
+    {
+      unitType: UnitType.RadarTower,
+      icon: samlauncherIcon,
+      description: "build_menu.desc.radar_tower",
+      key: "unit_type.radar_tower",
+      countable: true,
+    },
+    {
+      unitType: UnitType.AdvancedSAM,
+      icon: samlauncherIcon,
+      description: "build_menu.desc.advanced_sam",
+      key: "unit_type.advanced_sam",
+      countable: true,
+    },
+    {
+      unitType: UnitType.LaserAirDefense,
+      icon: shieldIcon,
+      description: "build_menu.desc.laser_air_defense",
+      key: "unit_type.laser_air_defense",
       countable: true,
     },
     {
