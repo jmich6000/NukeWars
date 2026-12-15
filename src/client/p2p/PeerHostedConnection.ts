@@ -70,6 +70,12 @@ export class PeerHostedConnection {
     (peer: PeerDescriptor) => void
   >();
   private readonly peerLeftListeners = new Set<(peerId: string) => void>();
+  private readonly connectionStateListeners = new Set<
+    (
+      peerId: string,
+      state: RTCPeerConnectionState | RTCDataChannelState,
+    ) => void
+  >();
   private closed = false;
   private roomPromise:
     | {
@@ -134,6 +140,16 @@ export class PeerHostedConnection {
   subscribePeerLeft(listener: (peerId: string) => void): () => void {
     this.peerLeftListeners.add(listener);
     return () => this.peerLeftListeners.delete(listener);
+  }
+
+  subscribeConnectionState(
+    listener: (
+      peerId: string,
+      state: RTCPeerConnectionState | RTCDataChannelState,
+    ) => void,
+  ): () => void {
+    this.connectionStateListeners.add(listener);
+    return () => this.connectionStateListeners.delete(listener);
   }
 
   connectedPeers(): string[] {
@@ -392,6 +408,9 @@ export class PeerHostedConnection {
         peerId,
         connection.connectionState,
       );
+      for (const listener of this.connectionStateListeners) {
+        listener(peerId, connection.connectionState);
+      }
       if (
         connection.connectionState === "failed" ||
         connection.connectionState === "closed"
@@ -432,9 +451,15 @@ export class PeerHostedConnection {
     entry.channel = channel;
     channel.onopen = () => {
       this.callbacks.onConnectionState?.(peerId, channel.readyState);
+      for (const listener of this.connectionStateListeners) {
+        listener(peerId, channel.readyState);
+      }
     };
     channel.onclose = () => {
       this.callbacks.onConnectionState?.(peerId, channel.readyState);
+      for (const listener of this.connectionStateListeners) {
+        listener(peerId, channel.readyState);
+      }
     };
     channel.onerror = () => {
       this.callbacks.onError?.("A peer data connection reported an error.");
