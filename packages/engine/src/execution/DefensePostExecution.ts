@@ -1,3 +1,4 @@
+import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import { zInt, zRef } from "@openfront/engine-lib/snapshot/SnapshotType";
 import { z } from "zod";
 import { Execution, Game, Unit } from "../game/Game";
@@ -54,6 +55,27 @@ export class DefensePostExecution implements Execution {
 
     // Do nothing while the structure is under construction
     if (this.post.isUnderConstruction()) {
+      return;
+    }
+
+    if (this.post.type() === UnitType.LaserAirDefense) {
+      if (ticks - this.lastShellAttack >= this.mg.config().laserAirDefenseCooldown()) {
+        const targets = this.mg.nearbyUnits(
+          this.post.tile(),
+          this.mg.config().laserAirDefenseRange(),
+          UnitType.Drone,
+          ({ unit }) =>
+            unit.isActive() &&
+            unit.owner() !== this.post.owner() &&
+            !this.post.owner().isFriendly(unit.owner()),
+        );
+        const target = targets.sort((a, b) => a.distSquared - b.distSquared)[0]?.unit;
+        if (target !== undefined) {
+          target.modifyHealth(-this.mg.config().laserAirDefenseDamage(), this.post.owner());
+          if (target.health() <= 0) target.delete(true, this.post.owner());
+          this.lastShellAttack = ticks;
+        }
+      }
       return;
     }
 
