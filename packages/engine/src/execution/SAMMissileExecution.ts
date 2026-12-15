@@ -67,6 +67,9 @@ export class SAMMissileExecution implements Execution {
       UnitType.AtomBomb,
       UnitType.HydrogenBomb,
       UnitType.MIRVWarhead,
+      ...(this.ownerUnit.type() === UnitType.AdvancedSAM
+        ? [UnitType.CruiseMissile]
+        : []),
     ];
     if (
       !this.target.isActive() ||
