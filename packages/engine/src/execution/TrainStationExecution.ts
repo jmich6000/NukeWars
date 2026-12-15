@@ -67,7 +67,8 @@ export class TrainStationExecution implements Execution {
     const spawnRate = this.mg
       .config()
       .trainSpawnRate(
-        this.unit.owner().unitCount(UnitType.Factory),
+        this.unit.owner().unitCount(UnitType.Factory) +
+          this.unit.owner().unitCount(UnitType.MaterialFactory),
         this.mg.unitCount(UnitType.Train),
       );
     for (let i = 0; i < this.unit!.level(); i++) {
