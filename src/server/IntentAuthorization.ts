@@ -133,8 +133,9 @@ export function authorizeIntent(
       return null;
 
     case "set_lobby_team":
-      if (!actor.isLobbyCreator) {
-        return { status: 403, error: "only the lobby creator can set teams" };
+      // The host may assign anyone; other players may only choose their own team.
+      if (!actor.isLobbyCreator && intent.targetClientID !== actor.clientID) {
+        return { status: 403, error: "players may only select their own team" };
       }
       if (game.isPublic) {
         return { status: 403, error: "cannot change teams in a public game" };
