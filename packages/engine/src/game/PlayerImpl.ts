@@ -1639,6 +1639,8 @@ export class PlayerImpl implements Player {
         return this.nukeSpawn(targetTile, unitType);
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb:
+      case UnitType.Drone:
+      case UnitType.CruiseMissile:
         return this.nukeSpawn(targetTile, unitType);
       case UnitType.MIRVWarhead:
         return targetTile;
@@ -1713,10 +1715,15 @@ export class PlayerImpl implements Player {
     }
 
     // only get missilesilos that are not on cooldown and not under construction
-    const readySilos = [
-      ...this.units(UnitType.MissileSilo),
-      ...this.units(UnitType.AdvancedLaunchpad),
-    ].filter(
+    const advancedOnly =
+      nukeType === UnitType.Drone || nukeType === UnitType.CruiseMissile;
+    const availableLaunchpads = advancedOnly
+      ? this.units(UnitType.AdvancedLaunchpad)
+      : [
+          ...this.units(UnitType.MissileSilo),
+          ...this.units(UnitType.AdvancedLaunchpad),
+        ];
+    const readySilos = availableLaunchpads.filter(
       (silo) =>
         silo.isActive() &&
         !silo.isInCooldown() &&
