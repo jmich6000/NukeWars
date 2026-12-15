@@ -53,7 +53,7 @@ import {
   uiAssignment,
 } from "./Experiments";
 import { gamePortal } from "./GamePortal";
-import { SendSpectateEvent } from "./LobbyEvents";
+import { SendSetLobbyTeamEvent, SendSpectateEvent } from "./LobbyEvents";
 import { PublicLobbySocket } from "./LobbySocket";
 import { JoinLobbyEvent } from "./Main";
 import { openReplayViewer } from "./replay/ReplayEntry";
@@ -539,6 +539,15 @@ export class JoinLobbyModal extends BaseModal {
                               this.gameConfig?.anonymizeNames ?? false
                             }
                             .teamCount=${this.gameConfig?.playerTeams ?? 2}
+                            .onSelectTeam=${
+                              this.isPrivateLobby() && this.eventBus && this.currentClientID
+                                ? (_clientID: string, teamIndex: number) =>
+                                    this.eventBus?.emit(
+                                      new SendSetLobbyTeamEvent(this.currentClientID, teamIndex),
+                                    )
+                                : undefined
+                            }
+                            .selectOwnTeamOnly=${true}
                             .isPublicGame=${
                               this.gameConfig?.gameType === GameType.Public
                             }
