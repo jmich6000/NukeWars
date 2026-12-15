@@ -19,6 +19,7 @@ import {
   UT_CITY,
   UT_DEFENSE_POST,
   UT_FACTORY,
+  UT_MATERIAL_FACTORY,
   UT_MISSILE_SILO,
   UT_PORT,
   UT_SAM_LAUNCHER,
@@ -147,6 +148,12 @@ export class StructurePass {
       );
       if (col >= 0) {
         this.typeToAtlasCol.set(header.unitTypes[i], col);
+      } else if (header.unitTypes[i] === UT_MATERIAL_FACTORY) {
+        // Reuse the existing factory icon atlas column; no extra atlas art needed.
+        this.typeToAtlasCol.set(
+          header.unitTypes[i],
+          STRUCTURE_ORDER.indexOf(UT_FACTORY),
+        );
       }
     }
 
