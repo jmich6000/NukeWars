@@ -1648,6 +1648,9 @@ export class PlayerImpl implements Player {
         return this.portSpawn(targetTile, validTiles);
       case UnitType.Warship:
         return this.warshipSpawn(targetTile);
+      case UnitType.Submarine:
+      case UnitType.Frigate:
+        return this.mg.isWater(targetTile) ? targetTile : false;
       case UnitType.Shell:
       case UnitType.SAMMissile:
         return targetTile;
