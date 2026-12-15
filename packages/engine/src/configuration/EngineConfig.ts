@@ -732,14 +732,14 @@ export class EngineConfig extends Config {
   dynamicSamRange(sam: Unit, currentTick: number): number {
     const state = sam.samLauncherState();
     if (state === undefined || state.upgradeStartTick === undefined) {
-      return this.samRange(sam.level());
+      return this.samRangeFor(sam.type(), sam.level());
     }
     const duration = state.duration ?? this.samUpgradeDuration();
     const elapsed = currentTick - state.upgradeStartTick;
     if (elapsed >= duration) {
-      return this.samRange(state.targetLevel);
+      return this.samRangeFor(sam.type(), state.targetLevel);
     }
-    const targetRange = this.samRange(state.targetLevel);
+    const targetRange = this.samRangeFor(sam.type(), state.targetLevel);
     const diff = targetRange - state.startRange;
     return state.startRange + (diff * elapsed) / duration;
   }
