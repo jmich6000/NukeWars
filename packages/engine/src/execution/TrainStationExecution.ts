@@ -67,7 +67,8 @@ export class TrainStationExecution implements Execution {
     const spawnRate = this.mg
       .config()
       .trainSpawnRate(
-        this.unit.owner().unitCount(UnitType.Factory),
+        this.unit.owner().unitCount(UnitType.Factory) +
+          this.unit.owner().unitCount(UnitType.MaterialFactory),
         this.mg.unitCount(UnitType.Train),
       );
     for (let i = 0; i < this.unit!.level(); i++) {
@@ -88,18 +89,29 @@ export class TrainStationExecution implements Execution {
       return;
     }
     const owner = this.unit.owner();
-    if (!cluster.hasAnyTradeDestination(owner)) {
+    const materialTrain = this.unit.type() === UnitType.MaterialFactory;
+    const materialDestinations = materialTrain
+      ? [...cluster.stations].filter(
+          (candidate) =>
+            candidate !== station &&
+            (candidate.unit.type() === UnitType.Factory ||
+              candidate.unit.type() === UnitType.MaterialFactory) &&
+            candidate.tradeAvailable(owner),
+        )
+      : [];
+    if (materialTrain ? materialDestinations.length === 0 : !cluster.hasAnyTradeDestination(owner)) {
       return;
     }
     if (!this.shouldSpawnTrain()) {
       return;
     }
 
-    // Pick a destination randomly.
-    // Could be improved to pick a lucrative trip
-    const destination = cluster.randomTradeDestination(owner, this.random);
-    if (destination === null) return;
-    if (destination === station) return;
+    // Material trains only visit Material Factories and regular Factories;
+    // ordinary factory trains retain their existing city/port trade route.
+    const destination = materialTrain
+      ? materialDestinations[this.random.nextInt(0, materialDestinations.length)]
+      : cluster.randomTradeDestination(owner, this.random);
+    if (destination === null || destination === station) return;
 
     this.mg.addExecution(
       new TrainExecution(
@@ -108,6 +120,7 @@ export class TrainStationExecution implements Execution {
         station,
         destination,
         this.numCars,
+        materialTrain,
       ),
     );
     this.lastSpawnTick = currentTick;
