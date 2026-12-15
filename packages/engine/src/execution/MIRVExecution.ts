@@ -195,9 +195,11 @@ export class MirvExecution implements Execution {
       }
 
       // after sending a nuke set the missilesilo on cooldown
-      const silo = this.player
-        .units(UnitType.MissileSilo)
-        .find((silo) => silo.tile() === spawn);
+      const silo = [
+        ...this.player.units(UnitType.MissileSilo),
+        ...this.player.units(UnitType.AdvancedLaunchpad),
+        ...this.player.units(UnitType.Submarine),
+      ].find((launcher) => launcher.tile() === spawn);
       if (silo) {
         silo.launch();
       }
