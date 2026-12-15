@@ -187,7 +187,9 @@ export class ConstructionExecution implements Execution {
     const player = this.player;
     switch (this.constructionType) {
       case UnitType.AtomBomb:
-      case UnitType.HydrogenBomb: {
+      case UnitType.HydrogenBomb:
+      case UnitType.Drone:
+      case UnitType.CruiseMissile: {
         const count = this.amount ?? 1;
         if (
           count > 1 &&
