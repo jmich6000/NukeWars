@@ -227,6 +227,8 @@ export enum UnitType {
   AdvancedLaunchpad = "Advanced Launchpad",
   Drone = "Drone",
   CruiseMissile = "Cruise Missile",
+  Submarine = "Submarine",
+  Frigate = "Frigate",
 }
 
 export enum TrainType {
@@ -250,6 +252,8 @@ export const BuildableAttacks = unitTypeGroup([
   UnitType.Warship,
   UnitType.Drone,
   UnitType.CruiseMissile,
+  UnitType.Submarine,
+  UnitType.Frigate,
 ] as const);
 
 export const Structures = unitTypeGroup([
