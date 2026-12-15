@@ -50,7 +50,10 @@ class SAMTargetingSystem {
     private readonly mg: Game,
     private readonly sam: Unit,
   ) {
-    this.missileSpeed = this.mg.config().defaultSamMissileSpeed();
+    this.missileSpeed =
+      this.sam.type() === UnitType.AdvancedSAM
+        ? this.mg.config().advancedSamMissileSpeed()
+        : this.mg.config().defaultSamMissileSpeed();
     this.isTargetableNearbyUnit = this.isTargetableNearbyUnit.bind(this);
   }
 
@@ -87,6 +90,44 @@ class SAMTargetingSystem {
     }
   }
 
+  /** Friendly radar towers are assigned to the nearest active SAM. */
+  private linkedRadars(): Unit[] {
+    const owner = this.sam.owner();
+    const sams = [
+      ...owner.units(UnitType.SAMLauncher),
+      ...owner.units(UnitType.AdvancedSAM),
+    ].filter((unit) => unit.isActive() && !unit.isUnderConstruction());
+    return owner.units(UnitType.RadarTower).filter((radar) => {
+      let nearest: Unit | undefined;
+      let nearestDistance = Infinity;
+      for (const candidate of sams) {
+        const distance = this.mg.euclideanDistSquared(
+          radar.tile(),
+          candidate.tile(),
+        );
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = candidate;
+        }
+      }
+      return nearest === this.sam && radar.isActive() && !radar.isUnderConstruction();
+    });
+  }
+
+  private radarCoversTile(tile: TileRef, radars: readonly Unit[]): boolean {
+    const radiusSquared = this.mg.config().radarTowerRange() ** 2;
+    return radars.some(
+      (radar) =>
+        this.mg.euclideanDistSquared(radar.tile(), tile) <= radiusSquared,
+    );
+  }
+
+  private maxSamRange(): number {
+    return this.sam.type() === UnitType.AdvancedSAM
+      ? this.mg.config().maxAdvancedSamRange()
+      : this.mg.config().maxSamRange();
+  }
+
   private tickToReach(currentTile: TileRef, tile: TileRef): number {
     return Math.ceil(
       this.mg.manhattanDist(currentTile, tile) / this.missileSpeed,
@@ -107,7 +148,10 @@ class SAMTargetingSystem {
     const waitTicks = unit.nukeState().waitTicks ?? 0;
     const expTicks = trajectory.length - 1 - curIdx + waitTicks;
     const range = this.mg.config().dynamicSamRange(this.sam, ticks + expTicks);
-    if (this.mg.euclideanDistSquared(samTile, finalTile) > range * range) {
+    if (
+      this.mg.euclideanDistSquared(samTile, finalTile) > range * range &&
+      !this.radarCoversTile(finalTile, this.linkedRadars())
+    ) {
       return undefined;
     }
     const flightTile = trajectory[maxIdx];
@@ -139,7 +183,9 @@ class SAMTargetingSystem {
     const curIdx = unit.trajectoryIndex();
     const waitTicks = unit.nukeState().waitTicks ?? 0;
     const maxIdx = trajectory.length - 2;
-    const maxSamRangeSq = this.mg.config().maxSamRange() ** 2;
+    const radars = this.linkedRadars();
+    const hasRadar = radars.length > 0;
+    const maxSamRangeSq = this.maxSamRange() ** 2;
     let minDistSq = Infinity;
     let closestTile = samTile;
     let incSteps = 0;
@@ -165,7 +211,7 @@ class SAMTargetingSystem {
         .config()
         .dynamicSamRange(this.sam, ticks + nukeTicks);
       if (
-        distSq <= allowed * allowed &&
+        (distSq <= allowed * allowed || this.radarCoversTile(tile, radars)) &&
         nukeTicks >= samTicks &&
         src !== undefined &&
         dst !== undefined &&
@@ -178,7 +224,7 @@ class SAMTargetingSystem {
           lastSeenTick: ticks,
         };
       }
-      if (incSteps > 3 && distSq > maxSamRangeSq) break;
+      if (incSteps > 3 && distSq > maxSamRangeSq && !hasRadar) break;
     }
 
     const det = this.checkDetonationInterception(unit, samTile, ticks);
@@ -186,7 +232,7 @@ class SAMTargetingSystem {
       return { tick: det.tick, tile: det.tile, minDistSq, lastSeenTick: ticks };
     }
     return {
-      tick: minDistSq > maxSamRangeSq ? -2 : -1,
+      tick: minDistSq > maxSamRangeSq && !hasRadar ? -2 : -1,
       tile: closestTile,
       minDistSq,
       lastSeenTick: ticks,
@@ -264,17 +310,27 @@ class SAMTargetingSystem {
 
   public getValidTargets(ticks: number): Target[] {
     const samTile = this.sam.tile();
-    const detectionRange = this.mg.config().maxSamRange() * 4;
-    const nukes = this.mg.nearbyUnits(
-      samTile,
-      detectionRange,
-      [UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead],
-      this.isTargetableNearbyUnit,
-    );
+    const detectionRange = this.maxSamRange() * 4;
+    const nukes = new Map<number, Unit>();
+    const addNukesNear = (tile: TileRef, range: number) => {
+      for (const { unit } of this.mg.nearbyUnits(
+        tile,
+        range,
+        [UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead],
+        this.isTargetableNearbyUnit,
+      )) {
+        nukes.set(unit.id(), unit);
+      }
+    };
+    addNukesNear(samTile, detectionRange);
+    const radars = this.linkedRadars();
+    for (const radar of radars) {
+      addNukesNear(radar.tile(), this.mg.config().radarTowerRange());
+    }
 
     const targets: Target[] = [];
-    for (const nuke of nukes) {
-      const id = nuke.unit.id();
+    for (const nukeUnit of nukes.values()) {
+      const id = nukeUnit.id();
       const cached = this.precomputedNukes.get(id);
       if (cached !== undefined) {
         cached.lastSeenTick = ticks;
@@ -282,7 +338,7 @@ class SAMTargetingSystem {
         if (cached.tick === -2 || cached.tick === -1) continue;
 
         if (cached.tick === ticks || cached.tick === ticks + 1) {
-          targets.push({ tile: cached.tile, unit: nuke.unit });
+          targets.push({ tile: cached.tile, unit: nukeUnit });
           this.precomputedNukes.delete(id);
           continue;
         }
@@ -292,9 +348,9 @@ class SAMTargetingSystem {
         this.precomputedNukes.delete(id);
       }
 
-      const res = this.computeInterceptionTile(nuke.unit, samTile, ticks);
+      const res = this.computeInterceptionTile(nukeUnit, samTile, ticks);
       if (res.tick >= 0 && res.tick <= 1) {
-        targets.push({ unit: nuke.unit, tile: res.tile });
+        targets.push({ unit: nukeUnit, tile: res.tile });
       } else {
         this.precomputedNukes.set(id, {
           tick: res.tick >= 0 ? res.tick + ticks : res.tick,
@@ -370,8 +426,11 @@ export class SAMLauncherExecution implements Execution {
 
     while (this.sam.missileTimerQueue().length > 0) {
       const frontTime = this.sam.missileTimerQueue()[0];
-      const cooldown =
-        this.mg.config().SAMCooldown() - (this.mg.ticks() - frontTime);
+      const reloadTime =
+        this.sam.type() === UnitType.AdvancedSAM
+          ? this.mg.config().AdvancedSAMCooldown()
+          : this.mg.config().SAMCooldown();
+      const cooldown = reloadTime - (this.mg.ticks() - frontTime);
 
       if (cooldown > 0) {
         break;
