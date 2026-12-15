@@ -397,6 +397,12 @@ export class EngineConfig extends Config {
           UnitType.Factory,
           UnitType.Port,
         );
+      case UnitType.MaterialFactory:
+        return this.costWrapper(
+          (numUnits: number) =>
+            numUnits === 0 ? 5_000_000 : numUnits < 4 ? 10_000_000 : 25_000_000,
+          UnitType.MaterialFactory,
+        );
       case UnitType.TransportShip:
       case UnitType.Shell:
       case UnitType.SAMMissile:
