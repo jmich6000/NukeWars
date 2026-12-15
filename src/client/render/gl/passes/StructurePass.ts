@@ -20,6 +20,10 @@ import {
   UT_DEFENSE_POST,
   UT_FACTORY,
   UT_MATERIAL_FACTORY,
+  UT_RADAR_TOWER,
+  UT_ADVANCED_SAM,
+  UT_LAD,
+  UT_ADVANCED_LAUNCHPAD,
   UT_MISSILE_SILO,
   UT_PORT,
   UT_SAM_LAUNCHER,
@@ -144,7 +148,16 @@ export class StructurePass {
     // Build unitType string → atlas column mapping
     for (let i = 0; i < header.unitTypes.length; i++) {
       const unitType = header.unitTypes[i];
-      const atlasType = unitType === UT_MATERIAL_FACTORY ? UT_FACTORY : unitType;
+      const atlasType =
+        unitType === UT_MATERIAL_FACTORY
+          ? UT_FACTORY
+          : unitType === UT_RADAR_TOWER || unitType === UT_LAD
+            ? UT_DEFENSE_POST
+            : unitType === UT_ADVANCED_SAM
+              ? UT_SAM_LAUNCHER
+              : unitType === UT_ADVANCED_LAUNCHPAD
+                ? UT_MISSILE_SILO
+                : unitType;
       const col = STRUCTURE_ORDER.indexOf(
         atlasType as (typeof STRUCTURE_ORDER)[number],
       );
