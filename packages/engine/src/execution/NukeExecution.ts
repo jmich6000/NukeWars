@@ -158,7 +158,10 @@ export class NukeExecution implements Execution {
     if (this.nuke === null) {
       throw new Error("Not initialized");
     }
-    if (this.nuke.type() === UnitType.MIRVWarhead) {
+    if (
+      this.nuke.type() === UnitType.MIRVWarhead ||
+      this.nuke.type() === UnitType.Drone
+    ) {
       // MIRV warheads shouldn't break alliances
       return;
     }
@@ -211,7 +214,8 @@ export class NukeExecution implements Execution {
     if (
       this.allowBetrayal ||
       this.freeLaunch ||
-      this.nukeType === UnitType.MIRVWarhead
+      this.nukeType === UnitType.MIRVWarhead ||
+      this.nukeType === UnitType.Drone
     ) {
       return null;
     }
@@ -289,7 +293,11 @@ export class NukeExecution implements Execution {
       );
       this.nuke.updateNukeState({ waitTicks: this.waitTicks });
       this.recordMotionPlan(ticks);
-      if (this.nuke.type() !== UnitType.MIRVWarhead && !this.freeLaunch) {
+      if (
+        this.nuke.type() !== UnitType.MIRVWarhead &&
+        this.nuke.type() !== UnitType.Drone &&
+        !this.freeLaunch
+      ) {
         this.maybeBreakAlliances(precomputedBreakSet ?? undefined);
       }
       if (this.mg.hasOwner(this.dst)) {
@@ -451,6 +459,15 @@ export class NukeExecution implements Execution {
 
     const mg = this.mg;
     const config = mg.config();
+
+    // Drones are decoys, not explosives: they disappear on arrival without
+    // damaging territory, units, troops, or alliances.
+    if (this.nukeType === UnitType.Drone) {
+      this.nuke.setReachedTarget();
+      this.nuke.delete(false);
+      this.active = false;
+      return;
+    }
 
     const magnitude = config.nukeMagnitudes(this.nuke.type());
     const toDestroy = this.tilesToDestroy();
