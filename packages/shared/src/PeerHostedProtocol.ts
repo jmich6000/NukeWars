@@ -1,0 +1,180 @@
+import { z } from "zod";
+
+/**
+ * Signalling protocol for private, browser-hosted NukeWars matches.
+ *
+ * These messages only establish WebRTC peer connections. They must never
+ * carry the game's ordinary turn stream; gameplay uses the peer data channel.
+ */
+export const P2P_PROTOCOL_VERSION = 1 as const;
+
+export const PeerIdSchema = z
+  .string()
+  .min(8)
+  .max(80)
+  .regex(/^[A-Za-z0-9_-]+$/);
+
+export const InviteTokenSchema = z
+  .string()
+  .min(22)
+  .max(128)
+  .regex(/^[A-Za-z0-9_-]+$/);
+
+export const PeerDisplayNameSchema = z.string().trim().min(1).max(24);
+
+export const PeerDescriptorSchema = z
+  .object({
+    peerId: PeerIdSchema,
+    displayName: PeerDisplayNameSchema,
+    role: z.enum(["host", "guest"]),
+  })
+  .strict();
+
+export const PeerSessionDescriptionSchema = z
+  .object({
+    type: z.enum(["offer", "answer"]),
+    sdp: z.string().min(1).max(256_000),
+  })
+  .strict();
+
+export const PeerIceCandidateSchema = z
+  .object({
+    // An empty candidate is permitted for the end-of-candidates marker.
+    candidate: z.string().max(4096),
+    sdpMid: z.string().max(256).nullable().optional(),
+    sdpMLineIndex: z.number().int().nonnegative().nullable().optional(),
+    usernameFragment: z.string().max(256).optional(),
+  })
+  .strict();
+
+export const PeerSignalSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("description"),
+      description: PeerSessionDescriptionSchema,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("candidate"),
+      candidate: PeerIceCandidateSchema,
+    })
+    .strict(),
+]);
+
+const VersionSchema = z.literal(P2P_PROTOCOL_VERSION);
+
+export const SignallingClientMessageSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("create_room"),
+      version: VersionSchema,
+      displayName: PeerDisplayNameSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("join_room"),
+      version: VersionSchema,
+      inviteToken: InviteTokenSchema,
+      displayName: PeerDisplayNameSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("signal"),
+      version: VersionSchema,
+      toPeerId: PeerIdSchema,
+      signal: PeerSignalSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("leave_room"),
+      version: VersionSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("heartbeat"),
+      version: VersionSchema,
+    })
+    .strict(),
+]);
+
+export const SignallingServerMessageSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("room_created"),
+      version: VersionSchema,
+      inviteToken: InviteTokenSchema,
+      self: PeerDescriptorSchema,
+      peers: z.array(PeerDescriptorSchema).max(15),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("room_joined"),
+      version: VersionSchema,
+      self: PeerDescriptorSchema,
+      peers: z.array(PeerDescriptorSchema).max(15),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("peer_joined"),
+      version: VersionSchema,
+      peer: PeerDescriptorSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("peer_left"),
+      version: VersionSchema,
+      peerId: PeerIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("signal"),
+      version: VersionSchema,
+      fromPeerId: PeerIdSchema,
+      signal: PeerSignalSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("error"),
+      version: VersionSchema,
+      code: z.enum([
+        "room_not_found",
+        "room_full",
+        "room_expired",
+        "already_in_room",
+        "invalid_message",
+        "unsupported_version",
+        "host_disconnected",
+        "rate_limited",
+        "internal_error",
+      ]),
+      message: z.string().max(256),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("heartbeat_ack"),
+      version: VersionSchema,
+    })
+    .strict(),
+]);
+
+export type PeerId = z.infer<typeof PeerIdSchema>;
+export type InviteToken = z.infer<typeof InviteTokenSchema>;
+export type PeerDescriptor = z.infer<typeof PeerDescriptorSchema>;
+export type PeerSignal = z.infer<typeof PeerSignalSchema>;
+export type SignallingClientMessage = z.infer<
+  typeof SignallingClientMessageSchema
+>;
+export type SignallingServerMessage = z.infer<
+  typeof SignallingServerMessageSchema
+>;
