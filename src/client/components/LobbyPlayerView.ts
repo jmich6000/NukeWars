@@ -73,6 +73,7 @@ export class LobbyTeamView extends LitElement {
   @property({ attribute: "team-count" }) teamCount: TeamCountConfig = 2;
   @property({ type: Function }) onKickPlayer?: (clientID: string) => void;
   @property({ type: Function }) onToggleNameReveal?: (clientID: string) => void;
+  @property({ type: Function }) onSelectTeam?: (teamIndex: number) => void;
   @property({ type: Array }) nameReveals: string[] = [];
   @property({ type: Boolean }) anonymizeNames: boolean = false;
   @property({ type: Array }) myFriends: ClientID[] = [];
@@ -364,6 +365,42 @@ export class LobbyTeamView extends LitElement {
     </div>`;
   }
 
+  private renderTeamSelector() {
+    if (
+      !this.onSelectTeam ||
+      this.isPublicGame ||
+      this.teamCount === HumansVsNations
+    ) {
+      return html``;
+    }
+    const current = this.activePlayers.find(
+      (client) => client.clientID === this.currentClientID,
+    );
+    if (!current) return html``;
+    const teams = this.getTeamList();
+    return html`<div class="mb-3 rounded-lg border border-sky-500/30 bg-sky-950/20 p-2">
+      <div class="mb-2 text-xs font-semibold text-sky-100">
+        ${translateText("host_modal.choose_team")}
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        ${repeat(
+          teams,
+          (team) => team,
+          (team, index) => html`<button
+            type="button"
+            aria-pressed=${current.teamIndex === index ? "true" : "false"}
+            ?disabled=${current.teamIndex === index}
+            class="rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors
+              ${current.teamIndex === index
+                ? "border-sky-400 bg-sky-500/30 text-white cursor-default"
+                : "border-gray-600 bg-gray-700 text-gray-200 hover:bg-gray-600"}"
+            @click=${() => this.onSelectTeam?.(index)}
+          >${team}</button>`,
+        )}
+      </div>
+    </div>`;
+  }
+
   private renderTeamMode() {
     const active = this.teamPreview.filter(
       (t) => t.players.length > 0 || t.team === ColoredTeams.Nations,
@@ -382,6 +419,7 @@ export class LobbyTeamView extends LitElement {
         <div class="font-bold mb-1.5 text-gray-300 text-sm">
           ${translateText("host_modal.players")}
         </div>
+        ${this.renderTeamSelector()}
         ${repeat(
           this.activePlayers,
           (c) => c.clientID ?? c.username,
