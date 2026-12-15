@@ -61,6 +61,7 @@ export class PeerHostedConnection {
   private signalling: WebSocket | null = null;
   private heartbeatTimer: number | null = null;
   private room: PeerHostedRoom | null = null;
+  private pendingInviteToken: InviteToken | null = null;
   private readonly peerConnections = new Map<string, PeerConnectionEntry>();
   private closed = false;
   private roomPromise:
@@ -94,12 +95,17 @@ export class PeerHostedConnection {
     displayName: string,
   ): Promise<PeerHostedRoom> {
     await this.openSignalling();
-    return this.requestRoom({
-      type: "join_room",
-      version: P2P_PROTOCOL_VERSION,
-      inviteToken,
-      displayName,
-    });
+    this.pendingInviteToken = inviteToken;
+    try {
+      return await this.requestRoom({
+        type: "join_room",
+        version: P2P_PROTOCOL_VERSION,
+        inviteToken,
+        displayName,
+      });
+    } finally {
+      this.pendingInviteToken = null;
+    }
   }
 
   getRoom(): PeerHostedRoom | null {
@@ -190,6 +196,10 @@ export class PeerHostedConnection {
       if (this.signalling === socket) {
         this.signalling = null;
         this.stopHeartbeat();
+        this.roomPromise?.reject(
+          new Error("The lobby signalling connection was closed."),
+        );
+        this.roomPromise = undefined;
         this.callbacks.onSignallingDisconnected?.();
       }
     });
@@ -264,7 +274,7 @@ export class PeerHostedConnection {
         inviteToken:
           message.type === "room_created"
             ? message.inviteToken
-            : (this.room?.inviteToken as InviteToken),
+            : this.pendingInviteToken!,
         self: message.self,
         peers: message.peers,
       };
