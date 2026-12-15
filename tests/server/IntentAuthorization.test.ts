@@ -44,6 +44,16 @@ const pause: Intent = { type: "toggle_pause", paused: true };
 const spawn: Intent = { type: "spawn", tile: 1 };
 const scenario: Intent = { type: "set_lobby_scenario", scenario: null };
 const customMap: Intent = { type: "set_lobby_map", customMap: null };
+const pickOwnTeam: Intent = {
+  type: "set_lobby_team",
+  targetClientID: cid("p1"),
+  teamIndex: 1,
+};
+const moveOtherPlayer: Intent = {
+  type: "set_lobby_team",
+  targetClientID: cid("p2"),
+  teamIndex: 1,
+};
 const crowd: Intent = { type: "crowd_control", effect: "plague", seed: 1 };
 const ccGame = (over: Partial<IntentGameState> = {}) =>
   lobby({ crowdControl: true, hasStarted: true, ...over });
@@ -256,6 +266,12 @@ describe("authorizeIntent", () => {
       409,
     ],
 
+    ["player chooses own team", pickOwnTeam, player, lobby(), null],
+    ["player cannot choose another player\u0027s team", moveOtherPlayer, player, lobby(), 403],
+    ["host can assign another player", moveOtherPlayer, host, lobby(), null],
+    ["team choice on a public game", pickOwnTeam, player, lobby({ isPublic: true }), 403],
+    ["team choice after game starts", pickOwnTeam, player, lobby({ hasStarted: true }), 409],
+    ["team choice in a listed lobby", pickOwnTeam, player, lobby({ isListed: true }), 409],
     ["gameplay by a player", spawn, player, lobby(), null],
     [
       "gameplay by a player in a public game",
