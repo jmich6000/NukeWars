@@ -149,7 +149,10 @@ export const SignallingServerMessageSchema = z.discriminatedUnion("type", [
       code: z.enum([
         "room_not_found",
         "room_full",
+        "server_full",
         "room_expired",
+        "peer_not_found",
+        "invalid_signal_route",
         "already_in_room",
         "invalid_message",
         "unsupported_version",
