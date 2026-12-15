@@ -53,7 +53,7 @@ import {
   uiAssignment,
 } from "./Experiments";
 import { gamePortal } from "./GamePortal";
-import { SendSpectateEvent } from "./LobbyEvents";
+import { SendSelectTeamEvent, SendSpectateEvent } from "./LobbyEvents";
 import { PublicLobbySocket } from "./LobbySocket";
 import { JoinLobbyEvent } from "./Main";
 import { openReplayViewer } from "./replay/ReplayEntry";
@@ -107,6 +107,7 @@ export class JoinLobbyModal extends BaseModal {
   @state() private previewPlayerCount: number | null = null;
   @state() private gameConfig: GameConfig | null = null;
   @state() private currentLobbyId: string = "";
+  @state() private isPubliclyListed: boolean = false;
   @state() private currentClientID: string = "";
   // The map's nation count. Null until the map manifest loads: the config panel
   // now renders while still connecting, and a numeric 0 would make any numeric
@@ -195,6 +196,7 @@ export class JoinLobbyModal extends BaseModal {
 
   private readonly handleLobbyInfo = (event: LobbyInfoEvent) => {
     const lobby = event.lobby;
+    this.isPubliclyListed = lobby.listed === true;
     const wasOverflowBlocked = this.clanOverflowBlocked;
     this.currentClientID = event.myClientID;
     this.myFriends = event.myFriends ?? [];
@@ -534,6 +536,13 @@ export class JoinLobbyModal extends BaseModal {
                             .clients=${this.players}
                             .lobbyCreatorClientID=${hostClientID}
                             .currentClientID=${this.currentClientID}
+                            .onSelectTeam=${
+                              this.isPubliclyListed ||
+                              this.gameConfig?.gameType !== GameType.Private
+                                ? undefined
+                                : (teamIndex: number) =>
+                                    this.eventBus?.emit(new SendSelectTeamEvent(teamIndex))
+                            }
                             .myFriends=${this.myFriends}
                             .anonymizeNames=${
                               this.gameConfig?.anonymizeNames ?? false
