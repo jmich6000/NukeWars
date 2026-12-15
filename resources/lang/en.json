@@ -1825,6 +1825,7 @@
     "teams_hidden_anonymized": "Teams are hidden until the game starts",
     "title": "Create Lobby",
     "toggle_name_reveal": "Toggle whether this player can see real names",
+    "select_team": "Move player to team",
     "view_subscriptions": "View Subscriptions",
     "visibility_private": "Private",
     "visibility_public": "Public",
