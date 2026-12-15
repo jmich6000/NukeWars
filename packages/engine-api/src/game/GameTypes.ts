@@ -221,6 +221,10 @@ export enum UnitType {
   Train = "Train",
   Factory = "Factory",
   MaterialFactory = "Material Factory",
+  RadarTower = "Radar Tower",
+  AdvancedSAM = "Advanced SAM",
+  LAD = "Laser Air Defense",
+  AdvancedLaunchpad = "Advanced Launchpad",
 }
 
 export enum TrainType {
@@ -251,6 +255,10 @@ export const Structures = unitTypeGroup([
   UnitType.Port,
   UnitType.Factory,
   UnitType.MaterialFactory,
+  UnitType.RadarTower,
+  UnitType.AdvancedSAM,
+  UnitType.LAD,
+  UnitType.AdvancedLaunchpad,
 ] as const);
 
 export const BuildMenus = unitTypeGroup([
