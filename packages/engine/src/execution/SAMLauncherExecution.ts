@@ -87,6 +87,51 @@ class SAMTargetingSystem {
     }
   }
 
+  /**
+   * Radar towers are assigned to the nearest active SAM owned by the same
+   * player. They extend that SAM's detection envelope but do not affect cruise
+   * missiles, which are deliberately radar-resistant.
+   */
+  private assignedRadars(): Unit[] {
+    const owner = this.sam.owner();
+    const samUnits = [
+      ...owner.units(UnitType.SAMLauncher),
+      ...owner.units(UnitType.AdvancedSAM),
+    ].filter((unit) => unit.isActive() && !unit.isUnderConstruction());
+    return owner.units(UnitType.RadarTower).filter((radar) => {
+      let nearest: Unit | undefined;
+      let nearestDistance = Infinity;
+      for (const candidate of samUnits) {
+        const distance = this.mg.euclideanDistSquared(radar.tile(), candidate.tile());
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = candidate;
+        }
+      }
+      return nearest === this.sam;
+    });
+  }
+
+  private radarExtendedRange(): number {
+    const base = this.mg.config().maxSamRangeFor(this.sam.type());
+    const radarRange = this.mg.config().radarRange();
+    let extended = base;
+    for (const radar of this.assignedRadars()) {
+      const distance = Math.sqrt(
+        this.mg.euclideanDistSquared(this.sam.tile(), radar.tile()),
+      );
+      extended = Math.max(extended, distance + radarRange);
+    }
+    return extended;
+  }
+
+  private seenByAssignedRadar(tile: TileRef): boolean {
+    const radiusSq = this.mg.config().radarRange() ** 2;
+    return this.assignedRadars().some(
+      (radar) => this.mg.euclideanDistSquared(radar.tile(), tile) <= radiusSq,
+    );
+  }
+
   private tickToReach(currentTile: TileRef, tile: TileRef): number {
     return Math.ceil(
       this.mg.manhattanDist(currentTile, tile) / this.missileSpeed,
@@ -126,7 +171,8 @@ class SAMTargetingSystem {
       this.mg.config().defaultNukeTargetableRange() ** 2;
     return (
       this.mg.euclideanDistSquared(tile, dst) < targetRangeSquared ||
-      this.mg.euclideanDistSquared(tile, src) < targetRangeSquared
+      this.mg.euclideanDistSquared(tile, src) < targetRangeSquared ||
+      this.seenByAssignedRadar(tile)
     );
   }
 
@@ -139,7 +185,7 @@ class SAMTargetingSystem {
     const curIdx = unit.trajectoryIndex();
     const waitTicks = unit.nukeState().waitTicks ?? 0;
     const maxIdx = trajectory.length - 2;
-    const maxSamRangeSq = this.mg.config().maxSamRangeFor(this.sam.type()) ** 2;
+    const maxSamRangeSq = this.radarExtendedRange() ** 2;
     let minDistSq = Infinity;
     let closestTile = samTile;
     let incSteps = 0;
@@ -161,9 +207,10 @@ class SAMTargetingSystem {
 
       const nukeTicks = i - curIdx + waitTicks;
       const samTicks = this.tickToReach(samTile, tile);
-      const allowed = this.mg
-        .config()
-        .dynamicSamRange(this.sam, ticks + nukeTicks);
+      const allowed = Math.max(
+        this.mg.config().dynamicSamRange(this.sam, ticks + nukeTicks),
+        this.radarExtendedRange(),
+      );
       if (
         distSq <= allowed * allowed &&
         nukeTicks >= samTicks &&
@@ -272,8 +319,37 @@ class SAMTargetingSystem {
       this.isTargetableNearbyUnit,
     );
 
+    const candidates = new Map<number, Unit>();
+    for (const { unit } of nukes) candidates.set(unit.id(), unit);
+    const radars = this.assignedRadars();
+    if (radars.length > 0) {
+      for (const radar of radars) {
+        const radarNukes = this.mg.nearbyUnits(
+          radar.tile(),
+          this.mg.config().radarRange(),
+          [UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead],
+          this.isTargetableNearbyUnit,
+        );
+        for (const { unit } of radarNukes) {
+          candidates.set(unit.id(), unit);
+        }
+      }
+    }
+
     const targets: Target[] = [];
-    for (const nuke of nukes) {
+    for (const unit of candidates.values()) {
+      const nuke = { unit };
+      // A radar only extends this SAM when the current projectile is inside
+      // one of its detection rings. Standard SAM acquisition remains unchanged.
+      const withinSamDetection =
+        this.mg.euclideanDistSquared(samTile, unit.tile()) <=
+        detectionRange * detectionRange;
+      const withinRadarDetection = radars.some(
+        (radar) =>
+          this.mg.euclideanDistSquared(radar.tile(), unit.tile()) <=
+          this.mg.config().radarRange() ** 2,
+      );
+      if (!withinSamDetection && !withinRadarDetection) continue;
       const id = nuke.unit.id();
       const cached = this.precomputedNukes.get(id);
       if (cached !== undefined) {
