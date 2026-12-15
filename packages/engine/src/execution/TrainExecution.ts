@@ -41,6 +41,7 @@ export class TrainExecution implements Execution {
     private source: TrainStation,
     private destination: TrainStation,
     private numCars: number,
+    private materialTrain: boolean = false,
   ) {}
 
   public owner(): Player {
@@ -49,6 +50,10 @@ export class TrainExecution implements Execution {
 
   public tradeStopsVisited(): number {
     return this._tradeStopsVisited;
+  }
+
+  public isMaterialTrain(): boolean {
+    return this.materialTrain;
   }
 
   init(mg: Game, ticks: number): void {
@@ -430,6 +435,7 @@ export class TrainExecution implements Execution {
       source: w.station(this.source),
       destination: w.station(this.destination),
       numCars: this.numCars,
+      materialTrain: this.materialTrain,
     });
   }
 
@@ -461,6 +467,7 @@ export class TrainExecution implements Execution {
     this.source = r.station(s.source);
     this.destination = r.station(s.destination);
     this.numCars = s.numCars;
+    this.materialTrain = s.materialTrain ?? false;
   }
 }
 
@@ -489,6 +496,7 @@ const TrainExecutionStateSchema = z.object({
   source: zRef(),
   destination: zRef(),
   numCars: zInt().min(0).max(TRAIN_CARS),
+  materialTrain: z.boolean().optional(),
 });
 type TrainExecutionState = z.infer<typeof TrainExecutionStateSchema>;
 
