@@ -1725,6 +1725,7 @@ export class PlayerImpl implements Player {
       : [
           ...this.units(UnitType.MissileSilo),
           ...this.units(UnitType.AdvancedLaunchpad),
+          ...this.units(UnitType.Submarine),
         ];
     const readySilos = availableLaunchpads.filter(
       (silo) =>
@@ -1732,6 +1733,7 @@ export class PlayerImpl implements Player {
         !silo.isInCooldown() &&
         !silo.isUnderConstruction() &&
         (silo.type() === UnitType.AdvancedLaunchpad ||
+          silo.type() === UnitType.Submarine ||
           mg.euclideanDistSquared(silo.tile(), tile) <=
             config.basicMissileSiloRange(mg.width(), mg.height()) ** 2),
     );
