@@ -51,6 +51,11 @@ export class TrainExecution implements Execution {
     return this._tradeStopsVisited;
   }
 
+  /** True for trains dispatched by a Material Factory. */
+  public isMaterialFactoryTrain(): boolean {
+    return this.source.unit.type() === UnitType.MaterialFactory;
+  }
+
   init(mg: Game, ticks: number): void {
     this.mg = mg;
     const stations = this.railNetwork.findStationsPath(
