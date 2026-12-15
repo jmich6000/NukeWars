@@ -21,6 +21,8 @@ export const UT_SAM_MISSILE = "SAMMissile" as const;
 export const UT_SHELL = "Shell" as const;
 export const UT_MIRV_WARHEAD = "MIRV Warhead" as const;
 export const UT_TRAIN = "Train" as const;
+export const UT_DRONE = "Drone" as const;
+export const UT_CRUISE_MISSILE = "Cruise Missile" as const;
 
 // Structures
 export const UT_CITY = "City" as const;
@@ -57,6 +59,7 @@ export const NUKE_TYPES: ReadonlySet<string> = new Set([
   UT_ATOM_BOMB,
   UT_HYDROGEN_BOMB,
   UT_MIRV,
+  UT_CRUISE_MISSILE,
 ]);
 
 /** Nuke types whose rendered position is interpolated lastPos→pos each render
@@ -67,6 +70,8 @@ export const SMOOTHED_NUKE_TYPES: ReadonlySet<string> = new Set([
   UT_HYDROGEN_BOMB,
   UT_MIRV,
   UT_MIRV_WARHEAD,
+  UT_DRONE,
+  UT_CRUISE_MISSILE,
 ]);
 
 /** Units that leave a trail on the map (TrailManager). */
@@ -76,6 +81,8 @@ export const TRAIL_TYPES: ReadonlySet<string> = new Set([
   UT_HYDROGEN_BOMB,
   UT_MIRV,
   UT_MIRV_WARHEAD,
+  UT_DRONE,
+  UT_CRUISE_MISSILE,
 ]);
 
 /** Blast radii (in tiles) matching upstream DefaultConfig.nukeMagnitudes(). */
@@ -85,6 +92,7 @@ export const NUKE_MAGNITUDES: Readonly<
   [UT_ATOM_BOMB]: { inner: 12, outer: 30 },
   [UT_HYDROGEN_BOMB]: { inner: 80, outer: 100 },
   [UT_MIRV_WARHEAD]: { inner: 12, outer: 18 },
+  [UT_CRUISE_MISSILE]: { inner: 8, outer: 20 },
 };
 
 // ---------------------------------------------------------------------------
@@ -114,4 +122,6 @@ export const ALL_UNIT_TYPES = [
   UT_SAM_LAUNCHER,
   UT_MISSILE_SILO,
   UT_TRAIN,
+  UT_DRONE,
+  UT_CRUISE_MISSILE,
 ] as const;
