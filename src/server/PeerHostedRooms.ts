@@ -1,12 +1,14 @@
 import { randomBytes } from "crypto";
 import {
-  InviteToken,
   InviteTokenSchema,
-  PeerDescriptor,
   PeerDescriptorSchema,
   PeerDisplayNameSchema,
-  PeerId,
   PeerIdSchema,
+} from "@openfront/shared/PeerHostedProtocol";
+import type {
+  InviteToken,
+  PeerDescriptor,
+  PeerId,
   PeerSignal,
 } from "@openfront/shared/PeerHostedProtocol";
 
