@@ -57,6 +57,7 @@ import { whenModalLoaded } from "./LazyModals";
 import {
   SendSetLobbyMapEvent,
   SendSetLobbyScenarioEvent,
+  SendSetLobbyTeamEvent,
   SendSpectateEvent,
 } from "./LobbyEvents";
 import {
@@ -1076,6 +1077,17 @@ export class HostLobbyModal extends BaseModal {
               this.publiclyListed
                 ? undefined
                 : (clientID: string) => this.kickPlayer(clientID)
+            }
+            .onSelectTeam=${
+              !this.publiclyListed &&
+              this.currentClientID !== "" &&
+              this.currentClientID === this.lobbyCreatorClientID &&
+              this.eventBus
+                ? (clientID: string, teamIndex: number) =>
+                    this.eventBus?.emit(
+                      new SendSetLobbyTeamEvent(clientID, teamIndex),
+                    )
+                : undefined
             }
             .onToggleNameReveal=${
               this.publiclyListed
