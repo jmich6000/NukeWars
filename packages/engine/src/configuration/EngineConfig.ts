@@ -756,6 +756,10 @@ export class EngineConfig extends Config {
     return 12;
   }
 
+  samMissileSpeed(type: UnitType): number {
+    return type === UnitType.AdvancedSAM ? 50 : this.defaultSamMissileSpeed();
+  }
+
   // Humans can be soldiers, soldiers attacking, soldiers in boat etc.
   nukeDeathFactor(
     nukeType: NukeType,
