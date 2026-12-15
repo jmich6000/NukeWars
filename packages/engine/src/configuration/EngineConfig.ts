@@ -403,6 +403,14 @@ export class EngineConfig extends Config {
             numUnits === 0 ? 5_000_000 : numUnits < 4 ? 10_000_000 : 25_000_000,
           UnitType.MaterialFactory,
         );
+      case UnitType.RadarTower:
+        return this.costWrapper(() => 1_000_000, UnitType.RadarTower);
+      case UnitType.AdvancedSAM:
+        return this.costWrapper(() => 15_000_000, UnitType.AdvancedSAM);
+      case UnitType.LAD:
+        return this.costWrapper(() => 5_000_000, UnitType.LAD);
+      case UnitType.AdvancedLaunchpad:
+        return this.costWrapper(() => 15_000_000, UnitType.AdvancedLaunchpad);
       case UnitType.TransportShip:
       case UnitType.Shell:
       case UnitType.SAMMissile:
