@@ -18,6 +18,7 @@ import {
   nationCountForConfig,
   resolveTeamIndices,
   toTeamPlayerInfo,
+  teamCountForConfig,
 } from "../../src/server/LobbyTeams";
 
 function makeConfig(overrides: Partial<GameConfig> = {}): GameConfig {
@@ -100,6 +101,25 @@ describe("nationCountForConfig", () => {
       gameMap: CustomGameMap,
     });
     expect(nationCountForConfig(config, 4)).toBe(0);
+  });
+});
+
+describe("teamCountForConfig", () => {
+  it("counts configured teams including nations", () => {
+    expect(
+      teamCountForConfig(makeConfig({ nations: "disabled", playerTeams: 2 }), 3),
+    ).toBe(2);
+    // Two humans and four default Achiran nations make three Duos teams.
+    expect(
+      teamCountForConfig(
+        makeConfig({
+          playerTeams: Duos,
+          nations: "default",
+          gameMap: GameMapType.Achiran,
+        }),
+        2,
+      ),
+    ).toBe(3);
   });
 });
 
@@ -271,6 +291,21 @@ describe("resolveTeamIndices", () => {
     );
     expect(withoutNations?.get("c1")).toBe(0);
     expect(withoutNations?.get("c2")).toBe(1);
+  });
+
+  it("honors manual team pins before automatic balancing", () => {
+    const indices = resolveTeamIndices(
+      [
+        makeClient("c1", { teamIndex: 1 }),
+        makeClient("c2", { teamIndex: 1 }),
+        makeClient("c3", { teamIndex: 0 }),
+      ],
+      makeConfig({ playerTeams: 2, nations: "disabled" }),
+      noFriends,
+    );
+    expect(indices?.get("c1")).toBe(1);
+    expect(indices?.get("c2")).toBe(1);
+    expect(indices?.get("c3")).toBe(0);
   });
 
   it("handles kicked clans according to omitKickedClans", () => {
