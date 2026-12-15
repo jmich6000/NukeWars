@@ -69,7 +69,9 @@ export class SAMMissileExecution implements Execution {
       !this.target.isActive() ||
       !this.ownerUnit.isActive() ||
       this.target.owner() === this.SAMMissile.owner() ||
-      !nukesWhitelist.includes(this.target.type())
+      !(nukesWhitelist.includes(this.target.type()) ||
+        (this.target.type() === UnitType.CruiseMissile &&
+          this.ownerUnit.type() === UnitType.AdvancedSAM))
     ) {
       // Clear the flag so other SAMs can re-target this nuke
       if (this.target.isActive()) {
