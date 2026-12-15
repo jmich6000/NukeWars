@@ -1,4 +1,6 @@
+import { ID, IntentSchema } from "@openfront/engine-api/Schemas";
 import { z } from "zod";
+import { GameInfoSchema, ServerMessageSchema } from "./WireSchemas";
 
 /**
  * Signalling protocol for private, browser-hosted NukeWars matches.
@@ -187,4 +189,70 @@ export type SignallingClientMessage = z.infer<
 >;
 export type SignallingServerMessage = z.infer<
   typeof SignallingServerMessageSchema
+>;
+
+
+/**
+ * Peer data-channel messages. These are separate from signalling messages:
+ * they travel directly between the host and guest over WebRTC.
+ *
+ * A guest can only send a hello, an intent, or a rejoin cursor. In particular,
+ * the client join message (which carries account/creator tokens) is not part
+ * of this protocol and must never be relayed to another player.
+ */
+export const PeerHostedClientMessageSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("hello"),
+      version: VersionSchema,
+      username: PeerDisplayNameSchema,
+      clanTag: z.string().max(32).nullable(),
+      spectator: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("intent"),
+      version: VersionSchema,
+      intent: IntentSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("rejoin"),
+      version: VersionSchema,
+      lastTurn: z.number().int().nonnegative(),
+    })
+    .strict(),
+]);
+
+export const PeerHostedServerMessageSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("lobby"),
+      version: VersionSchema,
+      lobby: GameInfoSchema,
+      myClientID: ID,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("server_message"),
+      version: VersionSchema,
+      message: ServerMessageSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("host_left"),
+      version: VersionSchema,
+    })
+    .strict(),
+]);
+
+export type PeerHostedClientMessage = z.infer<
+  typeof PeerHostedClientMessageSchema
+>;
+export type PeerHostedServerMessage = z.infer<
+  typeof PeerHostedServerMessageSchema
 >;
