@@ -102,15 +102,18 @@ The existing `GameServer` / `Worker` path should remain available while the peer
 ## Current status
 
 The current branch contains:
-- Shared, versioned Zod schemas for signalling messages.
-- An in-memory room registry that creates invite tokens, manages host/guest membership, enforces host-and-guests signal routing, and expires idle rooms.
-- Unit tests for the schemas and room lifecycle.
+- Shared, versioned Zod schemas for signalling messages and strict error codes.
+- An in-memory room registry for secure invite tokens, host/guest membership, host-and-guests-only signalling routes, player caps, and idle expiry.
+- A WebSocket signalling endpoint attached to the existing master HTTP server at `/p2p`. It forwards WebRTC setup messages only, rate-limits sockets, expires idle rooms, and notifies guests when the host leaves.
+- A Vite development proxy for `/p2p`.
+- A browser `PeerHostedConnection` manager that creates the host offer, handles guest answers and ICE candidates, and opens reliable ordered WebRTC data channels.
+- Unit and WebSocket integration tests for protocol validation, room lifecycle, room creation/join, signalling forwarding, invalid invites, and host disconnects.
 
 Still required before this is playable:
-- A WebSocket signalling adapter that binds live sockets to the registry and forwards offer/answer/ICE messages.
-- The browser WebRTC host/guest connection manager and STUN/TURN configuration.
-- A multi-player browser lobby authority that accepts and stamps guest intents, emits authoritative turns, and broadcasts the game start.
-- The Transport, host/join lobby UI, and /join/<invite-token> integration.
-- Browser end-to-end tests from separate networks.
+- Configure and test a TURN relay for restrictive NAT/firewall combinations. The browser connection manager currently has a STUN default and accepts optional ICE server configuration.
+- A multi-player browser lobby authority that assigns client IDs, validates/stamps guest intents, and broadcasts authoritative turns and lobby snapshots.
+- Integrate that authority into `Transport` / `LocalServer` and the existing `ClientGameRunner` start/turn lifecycle.
+- Integrate host lobby creation, guest URL joining, roster display, game settings, and the Play button with the peer-hosted room.
+- Test two or more real browsers on separate networks, including host disconnects and reconnection behaviour.
 
-The current game therefore continues to use its existing server-hosted multiplayer transport. The new peer-hosted pieces are scaffolding only and are not enabled in the game yet.
+The current main-menu host/join flow therefore continues to use its existing server-hosted multiplayer transport. The new peer-hosted path is not yet wired into the UI or game simulation, and must not be described as playable until those steps are implemented and tested.
