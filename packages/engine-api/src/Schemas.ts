@@ -50,7 +50,8 @@ export type Intent =
   | ToggleGameStartTimer
   | SetLobbyScenarioIntent
   | CrowdControlIntent
-  | SetLobbyMapIntent;
+  | SetLobbyMapIntent
+  | SetLobbyTeamIntent;
 
 export type AttackIntent = z.infer<typeof AttackIntentSchema>;
 export type CancelAttackIntent = z.infer<typeof CancelAttackIntentSchema>;
@@ -92,6 +93,7 @@ export type SetLobbyScenarioIntent = z.infer<
 >;
 export type CrowdControlIntent = z.infer<typeof CrowdControlIntentSchema>;
 export type SetLobbyMapIntent = z.infer<typeof SetLobbyMapIntentSchema>;
+export type SetLobbyTeamIntent = z.infer<typeof SetLobbyTeamIntentSchema>;
 
 export type Turn = z.infer<typeof TurnSchema>;
 export type GameConfig = z.infer<typeof GameConfigSchema>;
@@ -641,6 +643,13 @@ export const LobbyScenarioSchema = ScenarioVersionSchema.extend({
   );
 export type LobbyScenario = z.infer<typeof LobbyScenarioSchema>;
 
+// Host only, lobby only, never reaches a turn: pins a player to a team.
+export const SetLobbyTeamIntentSchema = z.object({
+  type: z.literal("set_lobby_team"),
+  targetClientID: z.string(),
+  teamIndex: zb.uint({ max: 999 }),
+});
+
 // Host only, lobby only, never reaches a turn. null clears the scenario.
 export const SetLobbyScenarioIntentSchema = z.object({
   type: z.literal("set_lobby_scenario"),
@@ -751,6 +760,7 @@ export const IntentSchema = z.compile(
     SetLobbyScenarioIntentSchema,
     CrowdControlIntentSchema,
     SetLobbyMapIntentSchema,
+    SetLobbyTeamIntentSchema,
   ]),
 );
 
