@@ -312,10 +312,19 @@ class SAMTargetingSystem {
   public getValidTargets(ticks: number): Target[] {
     const samTile = this.sam.tile();
     const detectionRange = this.mg.config().maxSamRangeFor(this.sam.type()) * 4;
+    const targetTypes =
+      this.sam.type() === UnitType.AdvancedSAM
+        ? [
+            UnitType.AtomBomb,
+            UnitType.HydrogenBomb,
+            UnitType.MIRVWarhead,
+            UnitType.CruiseMissile,
+          ]
+        : [UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead];
     const nukes = this.mg.nearbyUnits(
       samTile,
       detectionRange,
-      [UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead],
+      targetTypes,
       this.isTargetableNearbyUnit,
     );
 
