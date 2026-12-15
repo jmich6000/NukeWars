@@ -30,6 +30,10 @@ export const UT_MATERIAL_FACTORY = "Material Factory" as const;
 export const UT_DEFENSE_POST = "Defense Post" as const;
 export const UT_SAM_LAUNCHER = "SAM Launcher" as const;
 export const UT_MISSILE_SILO = "Missile Silo" as const;
+export const UT_RADAR_TOWER = "Radar Tower" as const;
+export const UT_ADVANCED_SAM = "Advanced SAM" as const;
+export const UT_LASER_AIR_DEFENSE = "Laser Air Defense" as const;
+export const UT_ADVANCED_LAUNCHPAD = "Advanced Launchpad" as const;
 
 // ---------------------------------------------------------------------------
 // Derived sets
@@ -43,6 +47,10 @@ export const STRUCTURE_TYPES: ReadonlySet<string> = new Set([
   UT_DEFENSE_POST,
   UT_SAM_LAUNCHER,
   UT_MISSILE_SILO,
+  UT_RADAR_TOWER,
+  UT_ADVANCED_SAM,
+  UT_LASER_AIR_DEFENSE,
+  UT_ADVANCED_LAUNCHPAD,
 ]);
 
 export const NUKE_TYPES: ReadonlySet<string> = new Set([
@@ -102,4 +110,8 @@ export const ALL_UNIT_TYPES = [
   UT_MISSILE_SILO,
   UT_TRAIN,
   UT_MATERIAL_FACTORY,
+  UT_RADAR_TOWER,
+  UT_ADVANCED_SAM,
+  UT_LASER_AIR_DEFENSE,
+  UT_ADVANCED_LAUNCHPAD,
 ] as const;
