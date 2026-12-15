@@ -55,16 +55,33 @@ class FactoryStopHandler implements TrainStopHandler {
     mg: Game,
     station: TrainStation,
     trainExecution: TrainExecution,
-  ): void {}
+  ): void {
+    const stationOwner = station.unit.owner();
+    const trainOwner = trainExecution.owner();
+    // Derive a fresh deterministic roll from the stop, so replay/snapshot
+    // restores cannot change the amount paid for a given train arrival.
+    const random = new PseudoRandom(
+      mg.ticks() + station.id * 997 + trainOwner.smallID() * 31,
+    );
+    const gold = BigInt(random.nextInt(100_000, 250_001));
+    stationOwner.addGold(gold, station.tile());
+    stationOwner.addTrainGold(gold);
+    if (stationOwner === trainOwner) {
+      mg.stats().trainSelfTrade(stationOwner, gold);
+    } else {
+      mg.stats().trainExternalTrade(stationOwner, gold);
+    }
+  }
 }
 
-export function createTrainStopHandlers(
-  random: PseudoRandom,
-): Partial<Record<UnitType, TrainStopHandler>> {
+export function createTrainStopHandlers(): Partial<
+  Record<UnitType, TrainStopHandler>
+> {
   return {
     [UnitType.City]: new TradeStationStopHandler(),
     [UnitType.Port]: new TradeStationStopHandler(),
     [UnitType.Factory]: new FactoryStopHandler(),
+    [UnitType.MaterialFactory]: new FactoryStopHandler(),
   };
 }
 
@@ -80,7 +97,7 @@ export class TrainStation {
     private mg: Game,
     public unit: Unit,
   ) {
-    this.stopHandlers = createTrainStopHandlers(new PseudoRandom(mg.ticks()));
+    this.stopHandlers = createTrainStopHandlers();
   }
 
   tradeAvailable(otherPlayer: Player): boolean {
@@ -184,7 +201,7 @@ export class TrainStation {
     this.mg = r.game;
     this.id = s.id;
     this.unit = r.unit(s.unit);
-    this.stopHandlers = createTrainStopHandlers(new PseudoRandom(0));
+    this.stopHandlers = createTrainStopHandlers();
     this.cluster = s.cluster !== null ? r.cluster(s.cluster) : null;
     this.railroads = new Set(s.railroads.map((i) => r.railroad(i)));
     this.railroadByNeighbor = new Map(
