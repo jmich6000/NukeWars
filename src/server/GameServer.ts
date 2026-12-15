@@ -86,7 +86,7 @@ import {
 } from "./IntentAuthorization";
 import { ListingState } from "./ListingState";
 import { BOOST_HOLD_MS } from "./LobbyBoost";
-import { nationCountForConfig, resolveTeamIndices } from "./LobbyTeams";
+import { nationCountForConfig, resolveTeamIndices, teamCountForConfig } from "./LobbyTeams";
 import {
   friendsLookup,
   NameVisibility,
@@ -601,6 +601,32 @@ export class GameServer {
           gameID: this.id,
         });
         this.kickClient(target, reason);
+        return finish({ status: 200 });
+      }
+
+      case "set_lobby_team": {
+        if (
+          this.gameConfig.gameMode !== GameMode.Team ||
+          this.gameConfig.playerTeams === HumansVsNations
+        ) {
+          return finish({ status: 400, error: "team selection requires a Team lobby" });
+        }
+        const target = this.clients.players().find(
+          (client) => client.clientID === stamped.targetClientID,
+        );
+        if (target === undefined) {
+          return finish({ status: 404, error: "player is not seated in this lobby" });
+        }
+        const teamCount = teamCountForConfig(
+          this.gameConfig,
+          this.clients.players().length,
+          this.customMapNations,
+        );
+        if (stamped.teamIndex >= teamCount) {
+          return finish({ status: 400, error: "team index is outside this lobby" });
+        }
+        target.lobbyTeamIndex = stamped.teamIndex;
+        this.broadcastLobbyInfo();
         return finish({ status: 200 });
       }
 
@@ -1746,7 +1772,7 @@ export class GameServer {
       clientID: c.clientID,
       username: c.username,
       clanTag: this.startClanTag(c),
-      teamIndex: this.matchmakingTeamIndex(c) ?? null,
+      teamIndex: this.matchmakingTeamIndex(c) ?? c.lobbyTeamIndex ?? null,
     }));
     return resolveTeamIndices(
       teamClients,
