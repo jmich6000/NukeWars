@@ -23,6 +23,8 @@ import type {
 import { CityExecution } from "./CityExecution";
 import { DefensePostExecution } from "./DefensePostExecution";
 import { FactoryExecution } from "./FactoryExecution";
+import { FrigateExecution } from "./FrigateExecution";
+import { SubmarineExecution } from "./SubmarineExecution";
 import { MirvExecution } from "./MIRVExecution";
 import { LADExecution } from "./LADExecution";
 import { MissileSiloExecution } from "./MissileSiloExecution";
@@ -227,6 +229,12 @@ export class ConstructionExecution implements Execution {
         this.mg.addExecution(
           new WarshipExecution({ owner: player, patrolTile: this.tile }),
         );
+        break;
+      case UnitType.Submarine:
+        this.mg.addExecution(new SubmarineExecution(this.structure!));
+        break;
+      case UnitType.Frigate:
+        this.mg.addExecution(new FrigateExecution(this.structure!));
         break;
       case UnitType.Port:
       case UnitType.MissileSilo:
