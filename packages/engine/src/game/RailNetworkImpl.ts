@@ -550,7 +550,7 @@ export class RailNetworkImpl implements RailNetwork {
     if (buildingFactory) {
       this.planFactoryGhostNetwork(state, tile, maxRange, unitType);
     } else {
-      this.connectGhostStation(state, state.addGhostStation(tile, null));
+      this.connectGhostStation(state, state.addGhostStation(tile, null), unitType);
     }
 
     return Array.from(state.newRailroads)
