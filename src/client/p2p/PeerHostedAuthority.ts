@@ -13,6 +13,13 @@ import type {
   Turn,
 } from "@openfront/engine-api/Schemas";
 import {
+  Difficulty,
+  GameMapSize,
+  GameMapType,
+  GameMode,
+  GameType,
+} from "@openfront/engine-api/game/GameTypes";
+import type {
   GameInfo,
   ServerMessage,
   WireGameStartInfo,
@@ -30,12 +37,13 @@ export interface PeerHostedPlayer {
   username: string;
   clanTag: string | null;
   isLobbyCreator?: boolean;
+  spectator?: boolean;
 }
 
 export interface PeerHostedAuthorityOptions {
   connection: PeerHostedConnection;
   gameID: GameID;
-  gameConfig: GameConfig;
+  gameConfig?: GameConfig;
   hostName: string;
   hostClanTag: string | null;
   hostClientID?: ClientID;
@@ -54,6 +62,25 @@ export interface PeerHostedAuthorityOptions {
  * This class is intentionally private-match-only. It is not a trusted
  * authority for ranked play: the host controls the browser running it.
  */
+export function defaultPeerHostedGameConfig(): GameConfig {
+  return GameConfigSchema.parse({
+    donateGold: false,
+    donateTroops: false,
+    gameMap: GameMapType.World,
+    gameType: GameType.Private,
+    gameMapSize: GameMapSize.Normal,
+    difficulty: Difficulty.Easy,
+    gameMode: GameMode.FFA,
+    nations: "default",
+    infiniteGold: false,
+    infiniteTroops: false,
+    instantBuild: false,
+    randomSpawn: false,
+    bots: 400,
+    disabledUnits: [],
+  });
+}
+
 export class PeerHostedAuthority {
   readonly hostClientID: ClientID;
   private gameConfig: GameConfig;
@@ -65,12 +92,15 @@ export class PeerHostedAuthority {
   private started = false;
   private paused = false;
   private turnTimer: ReturnType<typeof setInterval> | null = null;
+  private startTimer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribeData: (() => void) | null = null;
   private unsubscribePeerLeft: (() => void) | null = null;
 
   constructor(private readonly options: PeerHostedAuthorityOptions) {
     this.hostClientID = options.hostClientID ?? generateID();
-    this.gameConfig = GameConfigSchema.parse(options.gameConfig);
+    this.gameConfig = GameConfigSchema.parse(
+      options.gameConfig ?? defaultPeerHostedGameConfig(),
+    );
     this.startedAt = options.lobbyCreatedAt ?? Date.now();
 
     this.players.set(this.hostClientID, {
@@ -114,34 +144,50 @@ export class PeerHostedAuthority {
   }
 
   startGame(): WireGameStartInfo {
-    if (this.started) {
-      throw new Error("This match has already started.");
+    if (this.started || this.startTimer !== null) {
+      throw new Error("This match is already starting or has started.");
     }
     const gameStartInfo: GameStartInfo = {
       gameID: this.options.gameID,
       lobbyCreatedAt: this.startedAt,
       config: this.gameConfig,
-      players: [...this.players.values()].map((player) => ({
-        clientID: player.clientID,
-        username: player.username,
-        clanTag: player.clanTag,
-        ...(player.isLobbyCreator ? { isLobbyCreator: true } : {}),
-      })),
+      players: [...this.players.values()]
+        .filter((player) => !player.spectator)
+        .map((player) => ({
+          clientID: player.clientID,
+          username: player.username,
+          clanTag: player.clanTag,
+          ...(player.isLobbyCreator ? { isLobbyCreator: true } : {}),
+        })),
     };
     const wireInfo = toWireGameStartInfo(gameStartInfo);
-    this.started = true;
 
-    this.sendServerMessageToAll((clientID) => ({
-      type: "start",
-      gameStartInfo: wireInfo,
-      turns: [],
-      lobbyCreatedAt: this.startedAt,
-      myClientID: clientID,
-    }));
-    this.turnTimer = setInterval(
-      () => this.endTurn(),
-      this.options.turnIntervalMs ?? 100,
-    );
+    const prestart: ServerMessage = {
+      type: "prestart",
+      gameMap: this.gameConfig.gameMap,
+      gameMapSize: this.gameConfig.gameMapSize,
+    };
+    this.options.onLocalMessage(prestart);
+    this.broadcastServerMessage(prestart);
+
+    // Match the existing server's prestart window so every browser has a
+    // moment to preload the selected map before it receives the start frame.
+    this.startTimer = setTimeout(() => {
+      this.startTimer = null;
+      if (this.started) return;
+      this.started = true;
+      this.sendServerMessageToAll((clientID) => ({
+        type: "start",
+        gameStartInfo: wireInfo,
+        turns: [],
+        lobbyCreatedAt: this.startedAt,
+        myClientID: clientID,
+      }));
+      this.turnTimer = setInterval(
+        () => this.endTurn(),
+        this.options.turnIntervalMs ?? 100,
+      );
+    }, 2_000);
     return wireInfo;
   }
 
@@ -157,10 +203,18 @@ export class PeerHostedAuthority {
     this.acceptIntent(this.hostClientID, intent);
   }
 
+  receiveLocalMessage(message: { type: "intent"; intent: Intent }): void {
+    this.receiveLocalIntent(message.intent);
+  }
+
   dispose(): void {
     if (this.turnTimer !== null) {
       clearInterval(this.turnTimer);
       this.turnTimer = null;
+    }
+    if (this.startTimer !== null) {
+      clearTimeout(this.startTimer);
+      this.startTimer = null;
     }
     this.unsubscribeData?.();
     this.unsubscribeData = null;
@@ -179,11 +233,32 @@ export class PeerHostedAuthority {
       if (this.started || this.peerToClient.has(peerId)) return;
       const clientID = generateID();
       this.peerToClient.set(peerId, clientID);
+      const playerCap = this.gameConfig.maxPlayers;
+      const activePlayers = [...this.players.values()].filter(
+        (player) => !player.spectator,
+      ).length;
+      if (
+        message.spectator !== true &&
+        playerCap !== undefined &&
+        activePlayers >= playerCap
+      ) {
+        this.sendPeerMessage(peerId, {
+          type: "server_message",
+          version: 1,
+          message: {
+            type: "error",
+            error: "full-lobby",
+            message: "This lobby has reached its player limit.",
+          },
+        });
+        return;
+      }
       this.players.set(clientID, {
         clientID,
         peerId,
         username: message.username,
         clanTag: message.clanTag,
+        spectator: message.spectator === true,
       });
       this.publishLobby();
       return;
@@ -193,7 +268,18 @@ export class PeerHostedAuthority {
     if (clientID === undefined) return;
 
     if (message.type === "intent") {
-      if (this.started) this.acceptIntent(clientID, message.intent);
+      if (this.started && !this.players.get(clientID)?.spectator) {
+        this.acceptIntent(clientID, message.intent);
+      }
+      return;
+    }
+
+    if (message.type === "spectate") {
+      const player = this.players.get(clientID);
+      if (player && !this.started) {
+        player.spectator = message.spectator;
+        this.publishLobby();
+      }
       return;
     }
 
@@ -257,6 +343,7 @@ export class PeerHostedAuthority {
         clientID: player.clientID,
         username: player.username,
         clanTag: player.clanTag,
+        ...(player.spectator ? { spectator: true } : {}),
       })),
       lobbyCreatorClientID: this.hostClientID,
       serverTime: Date.now(),
@@ -319,12 +406,14 @@ export class PeerHostedAuthority {
       gameID: this.options.gameID,
       lobbyCreatedAt: this.startedAt,
       config: this.gameConfig,
-      players: [...this.players.values()].map((player) => ({
-        clientID: player.clientID,
-        username: player.username,
-        clanTag: player.clanTag,
-        ...(player.isLobbyCreator ? { isLobbyCreator: true } : {}),
-      })),
+      players: [...this.players.values()]
+        .filter((player) => !player.spectator)
+        .map((player) => ({
+          clientID: player.clientID,
+          username: player.username,
+          clanTag: player.clanTag,
+          ...(player.isLobbyCreator ? { isLobbyCreator: true } : {}),
+        })),
     };
     return toWireGameStartInfo(info);
   }
