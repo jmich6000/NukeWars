@@ -40,6 +40,10 @@ export class Client {
   // Timestamp when stale-client prune disconnected this client, if any.
   public prunedAt: number | undefined = undefined;
 
+  // Host-selected team slot for a private Team lobby. Undefined preserves
+  // the game's normal friend/clan-aware automatic team assignment.
+  public lobbyTeamIndex: number | undefined = undefined;
+
   constructor(
     public readonly clientID: ClientID,
     public readonly persistentID: string,
