@@ -21,7 +21,8 @@ export type PeerRoomErrorCode =
   | "server_full"
   | "peer_not_found"
   | "invalid_signal_route"
-  | "invite_token_collision";
+  | "invite_token_collision"
+  | "invalid_message";
 
 export type PeerRoomResult<T> =
   | { ok: true; value: T }
@@ -120,7 +121,7 @@ export class PeerHostedRooms {
 
     const name = PeerDisplayNameSchema.safeParse(displayName);
     if (!name.success) {
-      throw new Error("Invalid peer display name");
+      return { ok: false, code: "invalid_message" };
     }
 
     let inviteToken: InviteToken | undefined;
