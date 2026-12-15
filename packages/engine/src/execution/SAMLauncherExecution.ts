@@ -312,20 +312,34 @@ class SAMTargetingSystem {
     const samTile = this.sam.tile();
     const detectionRange = this.maxSamRange() * 4;
     const nukes = new Map<number, Unit>();
-    const addNukesNear = (tile: TileRef, range: number) => {
+    const radarTargets = [
+      UnitType.AtomBomb,
+      UnitType.HydrogenBomb,
+      UnitType.MIRVWarhead,
+    ];
+    const localTargets =
+      this.sam.type() === UnitType.AdvancedSAM
+        ? [...radarTargets, UnitType.CruiseMissile]
+        : radarTargets;
+    const addNukesNear = (
+      tile: TileRef,
+      range: number,
+      targetTypes: UnitType[],
+    ) => {
       for (const { unit } of this.mg.nearbyUnits(
         tile,
         range,
-        [UnitType.AtomBomb, UnitType.HydrogenBomb, UnitType.MIRVWarhead],
+        targetTypes,
         this.isTargetableNearbyUnit,
       )) {
         nukes.set(unit.id(), unit);
       }
     };
-    addNukesNear(samTile, detectionRange);
+    // Cruise missiles are only visible to Advanced SAMs themselves, never to radars.
+    addNukesNear(samTile, detectionRange, localTargets);
     const radars = this.linkedRadars();
     for (const radar of radars) {
-      addNukesNear(radar.tile(), this.mg.config().radarTowerRange());
+      addNukesNear(radar.tile(), this.mg.config().radarTowerRange(), radarTargets);
     }
 
     const targets: Target[] = [];
@@ -453,7 +467,9 @@ export class SAMLauncherExecution implements Execution {
     if (
       this.mg.unitCount(UnitType.AtomBomb) === 0 &&
       this.mg.unitCount(UnitType.HydrogenBomb) === 0 &&
-      this.mg.unitCount(UnitType.MIRVWarhead) === 0
+      this.mg.unitCount(UnitType.MIRVWarhead) === 0 &&
+      (this.sam.type() !== UnitType.AdvancedSAM ||
+        this.mg.unitCount(UnitType.CruiseMissile) === 0)
     ) {
       return;
     }
