@@ -23,6 +23,28 @@ interface TrainStopHandler {
   onStop(mg: Game, station: TrainStation, trainExecution: TrainExecution): void;
 }
 
+function payMaterialFactoryStopBonus(
+  mg: Game,
+  station: TrainStation,
+  trainExecution: TrainExecution,
+): void {
+  if (!trainExecution.isMaterialFactoryTrain()) return;
+  const stationOwner = station.unit.owner();
+  const trainOwner = trainExecution.owner();
+  // Seed each payout from the stop and tick so replay restores stay deterministic.
+  const random = new PseudoRandom(
+    mg.ticks() + station.id * 997 + trainOwner.smallID() * 31,
+  );
+  const gold = BigInt(random.nextInt(100_000, 250_001));
+  stationOwner.addGold(gold, station.tile());
+  stationOwner.addTrainGold(gold);
+  if (stationOwner === trainOwner) {
+    mg.stats().trainSelfTrade(stationOwner, gold);
+  } else {
+    mg.stats().trainExternalTrade(stationOwner, gold);
+  }
+}
+
 class TradeStationStopHandler implements TrainStopHandler {
   onStop(
     mg: Game,
@@ -47,6 +69,7 @@ class TradeStationStopHandler implements TrainStopHandler {
     trainOwner.addGold(gold, station.tile());
     trainOwner.addTrainGold(gold);
     mg.stats().trainSelfTrade(trainOwner, gold);
+    payMaterialFactoryStopBonus(mg, station, trainExecution);
   }
 }
 
@@ -56,22 +79,7 @@ class FactoryStopHandler implements TrainStopHandler {
     station: TrainStation,
     trainExecution: TrainExecution,
   ): void {
-    if (!trainExecution.isMaterialFactoryTrain()) return;
-    const stationOwner = station.unit.owner();
-    const trainOwner = trainExecution.owner();
-    // Derive a fresh deterministic roll from the stop, so replay/snapshot
-    // restores cannot change the amount paid for a given train arrival.
-    const random = new PseudoRandom(
-      mg.ticks() + station.id * 997 + trainOwner.smallID() * 31,
-    );
-    const gold = BigInt(random.nextInt(100_000, 250_001));
-    stationOwner.addGold(gold, station.tile());
-    stationOwner.addTrainGold(gold);
-    if (stationOwner === trainOwner) {
-      mg.stats().trainSelfTrade(stationOwner, gold);
-    } else {
-      mg.stats().trainExternalTrade(stationOwner, gold);
-    }
+    payMaterialFactoryStopBonus(mg, station, trainExecution);
   }
 }
 
