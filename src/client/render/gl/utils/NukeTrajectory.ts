@@ -23,6 +23,13 @@ export function samRange(level: number): number {
   return MAX_SAM_RANGE - SAM_RANGE_DIVISOR / (level + SAM_RANGE_OFFSET);
 }
 
+/** Advanced SAM range: 220 tiles at level 1, approaching 360. */
+export function advancedSamRange(level: number): number {
+  return 360 - 840 / (level + 5);
+}
+
+export const RADAR_TOWER_RANGE = 220;
+
 export interface SAMInfo {
   x: number;
   y: number;
