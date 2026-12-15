@@ -1037,10 +1037,15 @@ export class BuildPreviewController implements Controller {
 
   private resolveGhostRangeRadius(u: BuildableUnit): number {
     switch (u.type) {
-      case UnitType.SAMLauncher: {
+      case UnitType.SAMLauncher:
+      case UnitType.AdvancedSAM: {
         const level = this.resolveGhostRangeLevel(u) ?? 1;
-        return this.game.config().samRange(level);
+        return this.game.config().samRangeFor(u.type, level);
       }
+      case UnitType.RadarTower:
+        return this.game.config().radarRange();
+      case UnitType.LAD:
+        return this.game.config().maxSamRangeFor(UnitType.AdvancedSAM);
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb:
         return this.game.config().nukeMagnitudes(u.type).outer;
