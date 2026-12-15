@@ -72,6 +72,10 @@ export class LobbyTeamView extends LitElement {
   @property({ type: String }) currentClientID: string = "";
   @property({ attribute: "team-count" }) teamCount: TeamCountConfig = 2;
   @property({ type: Function }) onKickPlayer?: (clientID: string) => void;
+  @property({ type: Function }) onSelectTeam?: (
+    clientID: string,
+    teamIndex: number,
+  ) => void;
   @property({ type: Function }) onToggleNameReveal?: (clientID: string) => void;
   @property({ type: Array }) nameReveals: string[] = [];
   @property({ type: Boolean }) anonymizeNames: boolean = false;
@@ -252,8 +256,34 @@ export class LobbyTeamView extends LitElement {
     return this;
   }
 
+  private renderTeamSelector(client: ClientInfo) {
+    if (
+      !this.onSelectTeam ||
+      this.gameMode !== GameMode.Team ||
+      this.teamCount === HumansVsNations ||
+      this.teamPreview.length === 0
+    ) {
+      return html``;
+    }
+    return html`<select
+      class="ml-2 max-w-24 rounded border border-white/20 bg-gray-800 px-1 py-1 text-[10px] text-white"
+      .value=${String(client.teamIndex ?? 0)}
+      aria-label=${translateText("host_modal.select_team")}
+      title=${translateText("host_modal.select_team")}
+      @change=${(event: Event) =>
+        this.onSelectTeam?.(
+          client.clientID,
+          Number((event.currentTarget as HTMLSelectElement).value),
+        )}
+    >
+      ${this.teamPreview.map(
+        (team, index) => html`<option value=${index}>${team.team}</option>`,
+      )}
+    </select>`;
+  }
+
   private renderTeamRowControls(client: ClientInfo, displayName: string) {
-    return html`${this.renderRevealToggle(client.clientID)}${
+    return html`${this.renderRevealToggle(client.clientID)}${this.renderTeamSelector(client)}${
       client.clientID === this.lobbyCreatorClientID
         ? html`<span class="ml-2 text-[11px] text-green-300"
             >(${translateText("host_modal.host_badge")})</span
