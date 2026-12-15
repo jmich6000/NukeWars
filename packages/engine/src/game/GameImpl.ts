@@ -1498,7 +1498,8 @@ export class GameImpl implements Game {
     if (
       type === UnitType.City ||
       type === UnitType.Port ||
-      type === UnitType.Factory
+      type === UnitType.Factory ||
+      type === UnitType.MaterialFactory
     ) {
       this._structureVersion++;
     }
