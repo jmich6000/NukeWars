@@ -14,12 +14,16 @@ const P2P_PATH = "/p2p";
 const MAX_MESSAGE_BYTES = 300_000;
 const RATE_WINDOW_MS = 10_000;
 const MAX_MESSAGES_PER_WINDOW = 60;
+const MAX_SIGNALLING_CLIENTS = 1000;
 const ROOM_SWEEP_INTERVAL_MS = 30_000;
 
 interface PeerSocketSession {
   inviteToken: string;
   peerId: string;
   role: "host" | "guest";
+}
+
+interface SocketRateState {
   windowStartedAt: number;
   messageCount: number;
 }
@@ -40,6 +44,7 @@ export function attachPeerHostedSignalling(
     perMessageDeflate: false,
   });
   const sessions = new Map<WebSocket, PeerSocketSession>();
+  const socketRates = new WeakMap<WebSocket, SocketRateState>();
   const socketsByPeer = new Map<string, WebSocket>();
 
   const send = (socket: WebSocket, message: SignallingServerMessage) => {
@@ -132,18 +137,21 @@ export function attachPeerHostedSignalling(
   const handleMessage = (socket: WebSocket, raw: RawData, isBinary: boolean) => {
     const session = sessions.get(socket);
     const now = Date.now();
-    if (session) {
-      if (now - session.windowStartedAt >= RATE_WINDOW_MS) {
-        session.windowStartedAt = now;
-        session.messageCount = 0;
-      }
-      session.messageCount++;
-      if (session.messageCount > MAX_MESSAGES_PER_WINDOW) {
-        sendError(socket, "rate_limited", "Too many lobby messages. Try again shortly.");
-        socket.close(4008, "rate_limited");
-        closeSession(socket);
-        return;
-      }
+    const rate = socketRates.get(socket) ?? {
+      windowStartedAt: now,
+      messageCount: 0,
+    };
+    if (now - rate.windowStartedAt >= RATE_WINDOW_MS) {
+      rate.windowStartedAt = now;
+      rate.messageCount = 0;
+    }
+    rate.messageCount++;
+    socketRates.set(socket, rate);
+    if (rate.messageCount > MAX_MESSAGES_PER_WINDOW) {
+      sendError(socket, "rate_limited", "Too many lobby messages. Try again shortly.");
+      socket.close(4008, "rate_limited");
+      closeSession(socket);
+      return;
     }
 
     if (isBinary) {
@@ -194,8 +202,6 @@ export function attachPeerHostedSignalling(
         inviteToken,
         peerId: self.peerId,
         role: "host",
-        windowStartedAt: now,
-        messageCount: 0,
       });
       socketsByPeer.set(peerKey(inviteToken, self.peerId), socket);
       send(socket, {
@@ -223,8 +229,6 @@ export function attachPeerHostedSignalling(
         inviteToken: message.inviteToken,
         peerId: self.peerId,
         role: "guest",
-        windowStartedAt: now,
-        messageCount: 0,
       });
       socketsByPeer.set(peerKey(message.inviteToken, self.peerId), socket);
       send(socket, {
@@ -305,7 +309,11 @@ export function attachPeerHostedSignalling(
     }
   };
 
-  const onUpgrade = (request: IncomingMessage, socket: import("net").Socket, head: Buffer) => {
+  const onUpgrade = (
+    request: IncomingMessage,
+    socket: import("net").Socket,
+    head: Buffer,
+  ) => {
     let pathname: string;
     try {
       pathname = new URL(request.url ?? "/", "http://localhost").pathname;
@@ -314,6 +322,11 @@ export function attachPeerHostedSignalling(
       return;
     }
     if (pathname !== P2P_PATH) return;
+    if (wss.clients.size >= MAX_SIGNALLING_CLIENTS) {
+      socket.write("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
     wss.handleUpgrade(request, socket, head, (webSocket) => {
       wss.emit("connection", webSocket, request);
     });
@@ -321,6 +334,10 @@ export function attachPeerHostedSignalling(
 
   server.on("upgrade", onUpgrade);
   wss.on("connection", (socket) => {
+    socketRates.set(socket, {
+      windowStartedAt: Date.now(),
+      messageCount: 0,
+    });
     socket.on("message", (raw, isBinary) => handleMessage(socket, raw, isBinary));
     socket.on("close", () => closeSession(socket));
     socket.on("error", (error) => {
