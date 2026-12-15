@@ -127,6 +127,8 @@ export interface UnitParamsMap {
   [UnitType.AdvancedSAM]: Record<string, never>;
   [UnitType.LAD]: Record<string, never>;
   [UnitType.AdvancedLaunchpad]: Record<string, never>;
+  [UnitType.Drone]: { targetTile?: number; trajectory: TileRef[] };
+  [UnitType.CruiseMissile]: { targetTile?: number; trajectory: TileRef[] };
 }
 
 // Type helper to get params type for a specific unit type
