@@ -27,6 +27,10 @@ export const UT_CITY = "City" as const;
 export const UT_PORT = "Port" as const;
 export const UT_FACTORY = "Factory" as const;
 export const UT_MATERIAL_FACTORY = "Material Factory" as const;
+export const UT_RADAR_TOWER = "Radar Tower" as const;
+export const UT_ADVANCED_SAM = "Advanced SAM" as const;
+export const UT_LAD = "Laser Air Defense" as const;
+export const UT_ADVANCED_LAUNCHPAD = "Advanced Launchpad" as const;
 export const UT_DEFENSE_POST = "Defense Post" as const;
 export const UT_SAM_LAUNCHER = "SAM Launcher" as const;
 export const UT_MISSILE_SILO = "Missile Silo" as const;
@@ -40,6 +44,10 @@ export const STRUCTURE_TYPES: ReadonlySet<string> = new Set([
   UT_PORT,
   UT_FACTORY,
   UT_MATERIAL_FACTORY,
+  UT_RADAR_TOWER,
+  UT_ADVANCED_SAM,
+  UT_LAD,
+  UT_ADVANCED_LAUNCHPAD,
   UT_DEFENSE_POST,
   UT_SAM_LAUNCHER,
   UT_MISSILE_SILO,
@@ -98,6 +106,10 @@ export const ALL_UNIT_TYPES = [
   UT_PORT,
   UT_FACTORY,
   UT_MATERIAL_FACTORY,
+  UT_RADAR_TOWER,
+  UT_ADVANCED_SAM,
+  UT_LAD,
+  UT_ADVANCED_LAUNCHPAD,
   UT_DEFENSE_POST,
   UT_SAM_LAUNCHER,
   UT_MISSILE_SILO,
