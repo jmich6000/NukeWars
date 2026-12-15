@@ -473,6 +473,10 @@ export class Config {
         return { inner: 12, outer: 30 };
       case UnitType.HydrogenBomb:
         return { inner: 80, outer: 100 };
+      case UnitType.CruiseMissile:
+        return { inner: 8, outer: 20 };
+      case UnitType.Drone:
+        return { inner: 0, outer: 0 };
     }
     throw new Error(`Unknown nuke type: ${unitType}`);
   }
