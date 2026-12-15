@@ -123,6 +123,10 @@ export interface UnitParamsMap {
   [UnitType.City]: Record<string, never>;
 
   [UnitType.MaterialFactory]: Record<string, never>;
+  [UnitType.RadarTower]: Record<string, never>;
+  [UnitType.AdvancedSAM]: Record<string, never>;
+  [UnitType.LAD]: Record<string, never>;
+  [UnitType.AdvancedLaunchpad]: Record<string, never>;
 }
 
 // Type helper to get params type for a specific unit type
