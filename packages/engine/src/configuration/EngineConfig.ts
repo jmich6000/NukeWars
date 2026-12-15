@@ -364,6 +364,10 @@ export class EngineConfig extends Config {
         return this.costWrapper(() => 750_000, UnitType.AtomBomb);
       case UnitType.HydrogenBomb:
         return this.costWrapper(() => 5_000_000, UnitType.HydrogenBomb);
+      case UnitType.Drone:
+        return this.costWrapper(() => 250_000, UnitType.Drone);
+      case UnitType.CruiseMissile:
+        return this.costWrapper(() => 10_000_000, UnitType.CruiseMissile);
       case UnitType.MIRV:
         return (game: Game, player: Player) => {
           if (
@@ -709,6 +713,10 @@ export class EngineConfig extends Config {
         return 15;
       case UnitType.MIRVWarhead:
         return 22;
+      case UnitType.Drone:
+        return 2;
+      case UnitType.CruiseMissile:
+        return 45;
     }
     throw new Error(`Unknown nuke type: ${unitType}`);
   }
