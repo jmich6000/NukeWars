@@ -301,6 +301,8 @@ export class Config {
       case UnitType.MIRVWarhead:
       case UnitType.TradeShip:
       case UnitType.Train:
+      case UnitType.Drone:
+      case UnitType.CruiseMissile:
         info = {};
         break;
       default:
