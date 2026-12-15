@@ -24,6 +24,7 @@ import { CityExecution } from "./CityExecution";
 import { DefensePostExecution } from "./DefensePostExecution";
 import { FactoryExecution } from "./FactoryExecution";
 import { MirvExecution } from "./MIRVExecution";
+import { LADExecution } from "./LADExecution";
 import { MissileSiloExecution } from "./MissileSiloExecution";
 import { NukeExecution } from "./NukeExecution";
 import { PortExecution } from "./PortExecution";
@@ -48,8 +49,9 @@ export function structureExecution(structure: Unit): Execution {
     case UnitType.AdvancedSAM:
       return new SAMLauncherExecution(structure.owner(), null, structure);
     case UnitType.RadarTower:
-    case UnitType.LAD:
       return new PassiveStructureExecution(structure);
+    case UnitType.LAD:
+      return new LADExecution(structure);
     case UnitType.AdvancedLaunchpad:
       return new MissileSiloExecution(structure);
     case UnitType.City:
