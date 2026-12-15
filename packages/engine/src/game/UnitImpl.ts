@@ -94,9 +94,15 @@ export class UnitImpl implements Unit {
     if (this._type === UnitType.TransportShip) {
       this._transportShipState = { isRetreating: false, troops: 0 };
     }
-    if (this._type === UnitType.SAMLauncher) {
+    if (
+      this._type === UnitType.SAMLauncher ||
+      this._type === UnitType.AdvancedSAM
+    ) {
       this._samLauncherState = {
-        startRange: this.mg.config().samRange(1),
+        startRange:
+          this._type === UnitType.AdvancedSAM
+            ? this.mg.config().advancedSamRange(1)
+            : this.mg.config().samRange(1),
         targetLevel: 1,
         duration: this.mg.config().samUpgradeDuration(),
       };
@@ -122,6 +128,10 @@ export class UnitImpl implements Unit {
       case UnitType.MissileSilo:
       case UnitType.DefensePost:
       case UnitType.SAMLauncher:
+      case UnitType.RadarTower:
+      case UnitType.AdvancedSAM:
+      case UnitType.LaserAirDefense:
+      case UnitType.AdvancedLaunchpad:
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.MaterialFactory:
@@ -257,6 +267,10 @@ export class UnitImpl implements Unit {
       case UnitType.MissileSilo:
       case UnitType.DefensePost:
       case UnitType.SAMLauncher:
+      case UnitType.RadarTower:
+      case UnitType.AdvancedSAM:
+      case UnitType.LaserAirDefense:
+      case UnitType.AdvancedLaunchpad:
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.MaterialFactory:
@@ -391,6 +405,10 @@ export class UnitImpl implements Unit {
         case UnitType.MissileSilo:
         case UnitType.Port:
         case UnitType.SAMLauncher:
+        case UnitType.RadarTower:
+        case UnitType.AdvancedSAM:
+        case UnitType.LaserAirDefense:
+        case UnitType.AdvancedLaunchpad:
         case UnitType.Warship:
         case UnitType.Factory:
         case UnitType.MaterialFactory:
@@ -575,7 +593,8 @@ export class UnitImpl implements Unit {
   }
 
   isInCooldown(): boolean {
-    return this._missileTimerQueue.length === this._level;
+    const capacity = this._type === UnitType.AdvancedSAM ? 2 : this._level;
+    return this._missileTimerQueue.length >= capacity;
   }
 
   missileTimerQueue(): number[] {
@@ -760,7 +779,9 @@ export class UnitImpl implements Unit {
     // unitCount()/unitsOwned() are level-weighted and memoised on these versions
     this.mg.bumpUnitsVersion();
     this._owner._myUnitsVersion++;
-    if ([UnitType.MissileSilo, UnitType.SAMLauncher].includes(this.type())) {
+    if (
+      [UnitType.MissileSilo, UnitType.AdvancedLaunchpad, UnitType.SAMLauncher].includes(this.type())
+    ) {
       this._missileTimerQueue.push(this.mg.ticks());
     }
     this.mg.addUpdate(this.toUpdate());
