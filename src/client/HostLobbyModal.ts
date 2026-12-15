@@ -55,6 +55,7 @@ import { fetchCosmetics, InsufficientCurrency } from "./Cosmetics";
 import { gamePortal } from "./GamePortal";
 import { whenModalLoaded } from "./LazyModals";
 import {
+  SendSelectTeamEvent,
   SendSetLobbyMapEvent,
   SendSetLobbyScenarioEvent,
   SendSpectateEvent,
@@ -1069,6 +1070,12 @@ export class HostLobbyModal extends BaseModal {
             .clients=${this.clients}
             .lobbyCreatorClientID=${this.lobbyCreatorClientID}
             .currentClientID=${this.lobbyCreatorClientID}
+            .onSelectTeam=${
+              this.publiclyListed
+                ? undefined
+                : (teamIndex: number) =>
+                    this.eventBus?.emit(new SendSelectTeamEvent(teamIndex))
+            }
             .myFriends=${this.myFriends}
             .teamCount=${this.teamCount}
             .nationCount=${this.shownScenario() === null ? this.nations : 0}
