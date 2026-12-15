@@ -247,6 +247,11 @@ export class Config {
           upgradable: true,
         };
         break;
+      case UnitType.MaterialFactory:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : 2 * 10,
+        };
+        break;
       case UnitType.TransportShip:
       case UnitType.SAMMissile:
       case UnitType.AtomBomb:
