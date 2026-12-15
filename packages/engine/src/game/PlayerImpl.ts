@@ -1645,7 +1645,10 @@ export class PlayerImpl implements Player {
       case UnitType.Port:
         return this.portSpawn(targetTile, validTiles);
       case UnitType.Warship:
+      case UnitType.Frigate:
         return this.warshipSpawn(targetTile);
+      case UnitType.Submarine:
+        return this.submarineSpawn(targetTile);
       case UnitType.Shell:
       case UnitType.SAMMissile:
         return targetTile;
@@ -1733,7 +1736,24 @@ export class PlayerImpl implements Player {
             !silo.isUnderConstruction() &&
             mg.euclideanDistSquared(silo.tile(), tile) <= basicRangeSquared,
         );
-    const readyLaunchers = [...readyAdvancedLaunchpads, ...readySilos];
+    const canUseSubmarine =
+      !advancedOnly &&
+      (nukeType === UnitType.AtomBomb ||
+        nukeType === UnitType.HydrogenBomb ||
+        nukeType === UnitType.MIRV);
+    const readySubmarines = canUseSubmarine
+      ? this.units(UnitType.Submarine).filter(
+          (submarine) =>
+            submarine.isActive() &&
+            !submarine.isInCooldown() &&
+            !submarine.isUnderConstruction(),
+        )
+      : [];
+    const readyLaunchers = [
+      ...readyAdvancedLaunchpads,
+      ...readySilos,
+      ...readySubmarines,
+    ];
     readyLaunchers.sort(
       (a, b) =>
         mg.manhattanDist(a.tile(), tile) - mg.manhattanDist(b.tile(), tile),
@@ -1749,6 +1769,12 @@ export class PlayerImpl implements Player {
       }
     }
     return false;
+  }
+
+  submarineSpawn(tile: TileRef): TileRef | false {
+    // Submarines can be deployed on any valid water tile; unlike surface
+    // ships they do not need a connected friendly port.
+    return this.mg.isWater(tile) ? tile : false;
   }
 
   warshipSpawn(tile: TileRef): TileRef | false {
