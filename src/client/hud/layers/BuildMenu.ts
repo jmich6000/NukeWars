@@ -56,6 +56,20 @@ const buildTable: BuildItemDisplay[][] = [
       countable: false,
     },
     {
+      unitType: UnitType.Drone,
+      icon: atomBombIcon,
+      description: "build_menu.desc.drone",
+      key: "unit_type.drone",
+      countable: false,
+    },
+    {
+      unitType: UnitType.CruiseMissile,
+      icon: atomBombIcon,
+      description: "build_menu.desc.cruise_missile",
+      key: "unit_type.cruise_missile",
+      countable: false,
+    },
+    {
       unitType: UnitType.MIRV,
       icon: mirvIcon,
       description: "build_menu.desc.mirv",
