@@ -15,7 +15,10 @@ export class FactoryExecution implements Execution {
   private game: Game;
   private stationCreated = false;
 
-  constructor(private factory: Unit) {}
+  constructor(
+    private factory: Unit,
+    private materialNetworkOnly = false,
+  ) {}
 
   init(mg: Game, ticks: number): void {
     this.game = mg;
@@ -44,7 +47,9 @@ export class FactoryExecution implements Execution {
     const structures = this.game.nearbyUnits(
       this.factory.tile()!,
       this.game.config().trainStationMaxRange(),
-      [UnitType.City, UnitType.Port, UnitType.Factory],
+      this.materialNetworkOnly
+        ? [UnitType.Factory, UnitType.MaterialFactory]
+        : [UnitType.City, UnitType.Port, UnitType.Factory, UnitType.MaterialFactory],
     );
 
     this.game.addExecution(new TrainStationExecution(this.factory, true));
@@ -60,6 +65,7 @@ export class FactoryExecution implements Execution {
       active: this.active,
       initialized: this.game !== undefined,
       stationCreated: this.stationCreated,
+      materialNetworkOnly: this.materialNetworkOnly,
       factory: w.unit(this.factory),
     });
   }
@@ -68,6 +74,7 @@ export class FactoryExecution implements Execution {
     this.active = s.active;
     if (s.initialized) this.game = r.game;
     this.stationCreated = s.stationCreated;
+    this.materialNetworkOnly = s.materialNetworkOnly ?? false;
     this.factory = r.unit(s.factory);
   }
 }
@@ -76,6 +83,7 @@ const FactoryStateSchema = z.object({
   active: z.boolean(),
   initialized: z.boolean(),
   stationCreated: z.boolean(),
+  materialNetworkOnly: z.boolean().optional(),
   factory: zRef(),
 });
 type FactoryState = z.infer<typeof FactoryStateSchema>;
