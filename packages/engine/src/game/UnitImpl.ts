@@ -124,6 +124,8 @@ export class UnitImpl implements Unit {
 
     switch (this._type) {
       case UnitType.Warship:
+      case UnitType.Submarine:
+      case UnitType.Frigate:
       case UnitType.Port:
       case UnitType.MissileSilo:
       case UnitType.DefensePost:
@@ -271,6 +273,8 @@ export class UnitImpl implements Unit {
       case UnitType.AdvancedSAM:
       case UnitType.LaserAirDefense:
       case UnitType.AdvancedLaunchpad:
+      case UnitType.Submarine:
+      case UnitType.Frigate:
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.MaterialFactory:
@@ -409,6 +413,8 @@ export class UnitImpl implements Unit {
         case UnitType.AdvancedSAM:
         case UnitType.LaserAirDefense:
         case UnitType.AdvancedLaunchpad:
+        case UnitType.Submarine:
+        case UnitType.Frigate:
         case UnitType.Warship:
         case UnitType.Factory:
         case UnitType.MaterialFactory:
@@ -424,6 +430,8 @@ export class UnitImpl implements Unit {
     // else is either visible on the map or too low-stakes to surface.
     if (
       this._type !== UnitType.Warship &&
+      this._type !== UnitType.Frigate &&
+      this._type !== UnitType.Submarine &&
       this._type !== UnitType.TransportShip
     ) {
       return;
@@ -438,7 +446,11 @@ export class UnitImpl implements Unit {
         unit:
           this._type === UnitType.TransportShip
             ? "unit_type.boat"
-            : "unit_type.warship",
+            : this._type === UnitType.Frigate
+              ? "unit_type.frigate"
+              : this._type === UnitType.Submarine
+                ? "unit_type.submarine"
+                : "unit_type.warship",
       },
       this.id(),
     );
@@ -593,7 +605,12 @@ export class UnitImpl implements Unit {
   }
 
   isInCooldown(): boolean {
-    const capacity = this._type === UnitType.AdvancedSAM ? 2 : this._level;
+    const capacity =
+      this._type === UnitType.AdvancedSAM
+        ? 2
+        : this._type === UnitType.Submarine
+          ? 4
+          : this._level;
     return this._missileTimerQueue.length >= capacity;
   }
 
