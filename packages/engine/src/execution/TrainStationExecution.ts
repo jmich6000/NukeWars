@@ -89,7 +89,8 @@ export class TrainStationExecution implements Execution {
       return;
     }
     const owner = this.unit.owner();
-    if (!cluster.hasAnyTradeDestination(owner)) {
+    const isMaterialFactory = this.unit.type() === UnitType.MaterialFactory;
+    if (!isMaterialFactory && !cluster.hasAnyTradeDestination(owner)) {
       return;
     }
     if (!this.shouldSpawnTrain()) {
@@ -98,7 +99,9 @@ export class TrainStationExecution implements Execution {
 
     // Pick a destination randomly.
     // Could be improved to pick a lucrative trip
-    const destination = cluster.randomTradeDestination(owner, this.random);
+    const destination = isMaterialFactory
+      ? cluster.randomFactoryDestination(owner, station, this.random)
+      : cluster.randomTradeDestination(owner, this.random);
     if (destination === null) return;
     if (destination === station) return;
 
