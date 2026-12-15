@@ -40,6 +40,11 @@ export const otherUnits = [
   "silo",
   "saml",
   "fact",
+  "matf",
+  "radar",
+  "asAM",
+  "lad",
+  "alpd",
 ] as const;
 export const OtherUnitSchema = z.enum(otherUnits);
 export type OtherUnit = z.infer<typeof OtherUnitSchema>;
@@ -50,7 +55,12 @@ export type OtherUnitType =
   | UnitType.Port
   | UnitType.SAMLauncher
   | UnitType.Warship
-  | UnitType.Factory;
+  | UnitType.Factory
+  | UnitType.MaterialFactory
+  | UnitType.RadarTower
+  | UnitType.AdvancedSAM
+  | UnitType.LAD
+  | UnitType.AdvancedLaunchpad;
 
 export const unitTypeToOtherUnit = {
   [UnitType.City]: "city",
@@ -60,6 +70,11 @@ export const unitTypeToOtherUnit = {
   [UnitType.SAMLauncher]: "saml",
   [UnitType.Warship]: "wshp",
   [UnitType.Factory]: "fact",
+  [UnitType.MaterialFactory]: "matf",
+  [UnitType.RadarTower]: "radar",
+  [UnitType.AdvancedSAM]: "asAM",
+  [UnitType.LAD]: "lad",
+  [UnitType.AdvancedLaunchpad]: "alpd",
 } as const satisfies Record<OtherUnitType, OtherUnit>;
 
 // Attacks
