@@ -59,6 +59,8 @@ export {
   UT_SHELL,
   UT_TRADE_SHIP,
   UT_TRAIN,
+  UT_DRONE,
+  UT_CRUISE_MISSILE,
   UT_TRANSPORT,
   UT_WARSHIP,
 } from "./UnitType";
