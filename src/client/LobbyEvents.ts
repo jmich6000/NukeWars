@@ -13,6 +13,13 @@ export class SendKickPlayerIntentEvent implements GameEvent {
   constructor(public readonly target: string) {}
 }
 
+export class SendSetLobbyTeamEvent implements GameEvent {
+  constructor(
+    public readonly targetClientID: string,
+    public readonly teamIndex: number,
+  ) {}
+}
+
 export class SendUpdateGameConfigIntentEvent implements GameEvent {
   constructor(public readonly config: GameConfigPatch) {}
 }
