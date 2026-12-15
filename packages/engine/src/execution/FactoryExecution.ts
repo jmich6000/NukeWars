@@ -41,10 +41,14 @@ export class FactoryExecution implements Execution {
   }
 
   private createStation(): void {
+    const nearbyTypes =
+      this.factory.type() === UnitType.MaterialFactory
+        ? [UnitType.Factory, UnitType.MaterialFactory]
+        : [UnitType.City, UnitType.Port, UnitType.Factory, UnitType.MaterialFactory];
     const structures = this.game.nearbyUnits(
       this.factory.tile()!,
       this.game.config().trainStationMaxRange(),
-      [UnitType.City, UnitType.Port, UnitType.Factory],
+      nearbyTypes,
     );
 
     this.game.addExecution(new TrainStationExecution(this.factory, true));
