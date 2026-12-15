@@ -6,9 +6,9 @@
   </picture>
 </p>
 
-[OpenFront.io](https://openfront.io/) is an online real-time strategy game focused on territorial control and alliance building. Players compete to expand their territory, build structures, and form strategic alliances in various maps based on real-world geography.
+**NukeWars** is a friends-focused fork of [OpenFront](https://github.com/openfrontio/OpenFrontIO), an online real-time strategy game. This edition is intended for private matches with friends and adds custom units, economy rules, and lobby options.
 
-This is a fork/rewrite of WarFront.io. Credit to https://github.com/WarFrontIO.
+Original project credit: https://github.com/openfrontio/OpenFrontIO. Earlier lineage: https://github.com/WarFrontIO.
 
 ![CI](https://github.com/openfrontio/OpenFrontIO/actions/workflows/ci.yml/badge.svg)
 [![Crowdin](https://badges.crowdin.net/openfront-mls/localized.svg)](https://crowdin.com/project/openfront-mls)
