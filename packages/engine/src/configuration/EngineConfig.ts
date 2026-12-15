@@ -415,6 +415,10 @@ export class EngineConfig extends Config {
         return this.costWrapper(() => 5_000_000, UnitType.LAD);
       case UnitType.AdvancedLaunchpad:
         return this.costWrapper(() => 15_000_000, UnitType.AdvancedLaunchpad);
+      case UnitType.Submarine:
+        return this.costWrapper(() => 10_000_000, UnitType.Submarine);
+      case UnitType.Frigate:
+        return this.costWrapper(() => 1_000_000, UnitType.Frigate);
       case UnitType.TransportShip:
       case UnitType.Shell:
       case UnitType.SAMMissile:
