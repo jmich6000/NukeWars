@@ -1,11 +1,41 @@
 import { describe, expect, test } from "vitest";
 import {
   P2P_PROTOCOL_VERSION,
+  PeerHostedClientMessageSchema,
   SignallingClientMessageSchema,
   SignallingServerMessageSchema,
 } from "../../src/client/p2p/SignallingProtocol";
 
 describe("peer-hosted multiplayer signalling protocol", () => {
+
+  test("accepts a peer greeting over the game data channel", () => {
+    expect(
+      PeerHostedClientMessageSchema.safeParse({
+        type: "hello",
+        version: P2P_PROTOCOL_VERSION,
+        username: "Friend",
+        clanTag: null,
+      }).success,
+    ).toBe(true);
+  });
+
+  test("accepts a player intent but rejects account-bearing join messages", () => {
+    expect(
+      PeerHostedClientMessageSchema.safeParse({
+        type: "intent",
+        version: P2P_PROTOCOL_VERSION,
+        intent: { type: "spawn", tile: 12 },
+      }).success,
+    ).toBe(true);
+    expect(
+      PeerHostedClientMessageSchema.safeParse({
+        type: "join",
+        version: P2P_PROTOCOL_VERSION,
+        gameID: "game123456",
+        token: "account-token-must-not-be-relayed",
+      }).success,
+    ).toBe(false);
+  });
   test("accepts a valid host room creation message", () => {
     expect(
       SignallingClientMessageSchema.safeParse({
