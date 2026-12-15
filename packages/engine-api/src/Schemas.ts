@@ -597,6 +597,11 @@ export const ToggleGameStartTimerIntentSchema = z.object({
   type: z.literal("toggle_game_start_timer"),
 });
 
+export const SelectTeamIntentSchema = z.object({
+  type: z.literal("select_team"),
+  teamIndex: zb.uint({ max: 7 }),
+});
+
 /**
  * The teams a scenario's nations can be on, in the order a team game of
  * that many teams has them (resolveTeamsList): a scenario with n teams uses
@@ -748,6 +753,7 @@ export const IntentSchema = z.compile(
     TogglePauseIntentSchema,
     UpdateGameConfigIntentSchema,
     ToggleGameStartTimerIntentSchema,
+    SelectTeamIntentSchema,
     SetLobbyScenarioIntentSchema,
     CrowdControlIntentSchema,
     SetLobbyMapIntentSchema,
