@@ -20,6 +20,7 @@ import {
   WireGameStartInfo,
 } from "@openfront/shared/WireSchemas";
 import { ClientEnv } from "src/client/ClientEnv";
+import type { PeerHostedConnection } from "./p2p/PeerHostedConnection";
 import { renderNavVersion } from "src/client/GameVersion";
 import { responseHasLinkedIdentity } from "./AccountIdentity";
 import { adGatekeeper } from "./AdGatekeeper";
@@ -338,6 +339,11 @@ export interface JoinLobbyEvent {
   spectator?: boolean;
   // Host only: the play token the lobby was created under (see createLobby).
   creatorToken?: string;
+  peerHosted?: {
+    role: "host" | "guest";
+    inviteToken?: string;
+    connection?: PeerHostedConnection;
+  };
 }
 
 /**
@@ -2219,7 +2225,9 @@ class Client {
       // withholds it for public FFA too, for the same reason the invite
       // button hides there: a friend joining that match is a team.
       lobbyId:
-        lobby.source === "singleplayer" || lobby.gameRecord !== undefined
+        lobby.peerHosted !== undefined ||
+        lobby.source === "singleplayer" ||
+        lobby.gameRecord !== undefined
           ? undefined
           : presenceLobbyId(joinConfig, lobby.gameID),
     };
@@ -2273,6 +2281,7 @@ class Client {
     }
     // Only update URL immediately for private lobbies, not public ones
     if (
+      lobby.peerHosted === undefined &&
       lobby.source !== "public" &&
       lobby.source !== "singleplayer" &&
       !lobby.gameRecord
@@ -2462,6 +2471,7 @@ class Client {
         snapshot: lobby.snapshot,
         spectator: lobby.spectator,
         creatorToken: lobby.creatorToken,
+        peerHosted: lobby.peerHosted,
       });
 
       if (this.mostRecentJoinEvent !== event.timeStamp) {
@@ -2889,6 +2899,7 @@ class Client {
   ): Promise<string | null> {
     if (signal?.aborted) return null;
     if (
+      lobby.peerHosted !== undefined ||
       ClientEnv.env() === GameEnv.Dev ||
       isSteamShell() ||
       // Single-player and replays: no server to verify a token against (and
