@@ -404,6 +404,15 @@ export class RailNetworkImpl implements RailNetwork {
 
     const editedClusters = new Set<Cluster>();
     for (const rail of rails) {
+      if (
+        station.unit.type() === UnitType.MaterialFactory &&
+        rail.from.unit.type() !== UnitType.Factory &&
+        rail.from.unit.type() !== UnitType.MaterialFactory &&
+        rail.to.unit.type() !== UnitType.Factory &&
+        rail.to.unit.type() !== UnitType.MaterialFactory
+      ) {
+        continue;
+      }
       const from = rail.from;
       const to = rail.to;
       const originalId = rail.id;
@@ -464,7 +473,7 @@ export class RailNetworkImpl implements RailNetwork {
   }
 
   overlappingRailroads(unitType: UnitType, tile: TileRef): TileRef[] {
-    if (![UnitType.City, UnitType.Port, UnitType.Factory].includes(unitType)) {
+    if (![UnitType.City, UnitType.Port, UnitType.Factory, UnitType.MaterialFactory].includes(unitType)) {
       return [];
     }
     const tiles = new Set<TileRef>();
@@ -477,7 +486,7 @@ export class RailNetworkImpl implements RailNetwork {
   }
 
   computeGhostRailPaths(unitType: UnitType, tile: TileRef): TileRef[][] {
-    if (![UnitType.City, UnitType.Port, UnitType.Factory].includes(unitType)) {
+    if (![UnitType.City, UnitType.Port, UnitType.Factory, UnitType.MaterialFactory].includes(unitType)) {
       return [];
     }
 
@@ -519,7 +528,8 @@ export class RailNetworkImpl implements RailNetwork {
     // range (see CityExecution/PortExecution). A Factory always becomes a
     // station and pulls nearby City/Port/Factory into the network itself, so
     // it needs no pre-existing factory to connect to.
-    const buildingFactory = unitType === UnitType.Factory;
+    const buildingFactory =
+      unitType === UnitType.Factory || unitType === UnitType.MaterialFactory;
     if (
       !buildingFactory &&
       this.railGrid.query(tile, this.stationRadius).size
@@ -538,7 +548,7 @@ export class RailNetworkImpl implements RailNetwork {
       this.ghostPathfinderBudget,
     );
     if (buildingFactory) {
-      this.planFactoryGhostNetwork(state, tile, maxRange);
+      this.planFactoryGhostNetwork(state, tile, maxRange, unitType);
     } else {
       this.connectGhostStation(state, state.addGhostStation(tile, null));
     }
@@ -565,12 +575,13 @@ export class RailNetworkImpl implements RailNetwork {
     state: GhostRailNetworkState,
     tile: TileRef,
     maxRange: number,
+    factoryType: UnitType,
   ): void {
-    const structures = this.game.nearbyUnits(tile, maxRange, [
-      UnitType.City,
-      UnitType.Factory,
-      UnitType.Port,
-    ]);
+    const structures = this.game.nearbyUnits(
+      tile,
+      maxRange,
+      this.stationNeighborTypes(factoryType),
+    );
 
     // The structures the factory would promote, in the order the game
     // processes them (UnitGrid order).
@@ -594,34 +605,35 @@ export class RailNetworkImpl implements RailNetwork {
 
     for (const port of pendingPorts) {
       if (state.budget.remaining <= 0) return;
-      this.connectGhostStation(state, state.addGhostStation(port.tile(), port));
+      this.connectGhostStation(state, state.addGhostStation(port.tile(), port), UnitType.Port);
     }
 
     if (state.budget.remaining <= 0) return;
     const factory = state.addGhostStation(tile, null);
     state.proposedFactory = factory;
-    this.connectGhostStation(state, factory);
+    this.connectGhostStation(state, factory, factoryType);
 
     for (const { unit } of pending) {
       if (state.budget.remaining <= 0) return;
       if (state.isStation(unit)) continue;
-      this.connectGhostStation(state, state.addGhostStation(unit.tile(), unit));
+      this.connectGhostStation(state, state.addGhostStation(unit.tile(), unit), unit.type());
     }
   }
 
   private connectGhostStation(
     state: GhostRailNetworkState,
     station: GhostTrainStation,
+    stationType: UnitType,
   ): void {
     if (this.splitGhostRailroadsAtStation(state, station)) return;
 
     const maxRange = this.game.config().trainStationMaxRange();
     const neighbors: NearbyGraphStation<GhostTrainStation>[] = [];
-    const nearbyUnits = this.game.nearbyUnits(station.tile(), maxRange, [
-      UnitType.City,
-      UnitType.Factory,
-      UnitType.Port,
-    ]);
+    const nearbyUnits = this.game.nearbyUnits(
+      station.tile(),
+      maxRange,
+      this.stationNeighborTypes(stationType),
+    );
     for (const { unit, distSquared } of nearbyUnits) {
       const neighbor = state.ghostForUnit(unit);
       if (
@@ -786,11 +798,21 @@ export class RailNetworkImpl implements RailNetwork {
     return dx * dx + dy * dy;
   }
 
+  private stationNeighborTypes(type: UnitType): UnitType[] {
+    if (type === UnitType.MaterialFactory) {
+      return [UnitType.Factory, UnitType.MaterialFactory];
+    }
+    if (type === UnitType.Factory) {
+      return [UnitType.City, UnitType.Factory, UnitType.Port, UnitType.MaterialFactory];
+    }
+    return [UnitType.City, UnitType.Factory, UnitType.Port];
+  }
+
   private connectToNearbyStations(station: TrainStation) {
     const neighbors = this.game.nearbyUnits(
       station.tile(),
       this.game.config().trainStationMaxRange(),
-      [UnitType.City, UnitType.Factory, UnitType.Port],
+      this.stationNeighborTypes(station.unit.type()),
     );
 
     const editedClusters = new Set<Cluster>();
