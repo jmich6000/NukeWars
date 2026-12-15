@@ -70,6 +70,20 @@ const buildTable: BuildItemDisplay[][] = [
       countable: false,
     },
     {
+      unitType: UnitType.Drone,
+      icon: warshipIcon,
+      description: "build_menu.desc.drone",
+      key: "unit_type.drone",
+      countable: true,
+    },
+    {
+      unitType: UnitType.CruiseMissile,
+      icon: atomBombIcon,
+      description: "build_menu.desc.cruise_missile",
+      key: "unit_type.cruise_missile",
+      countable: false,
+    },
+    {
       unitType: UnitType.Warship,
       icon: warshipIcon,
       description: "build_menu.desc.warship",
