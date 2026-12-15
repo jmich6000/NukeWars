@@ -91,6 +91,9 @@ import { HeatManager } from "./utils/HeatManager";
 const SAM_RADIUS_GHOST_TYPES = new Set([
   "Missile Silo",
   "SAM Launcher",
+  "Advanced SAM",
+  "Radar Tower",
+  "Laser Air Defense",
   "City",
   "Atom Bomb",
   "Hydrogen Bomb",
@@ -99,6 +102,9 @@ const SAM_RADIUS_GHOST_TYPES = new Set([
 /** Subset for build-button hover — excludes City/Silo (SAM radii irrelevant). */
 const SAM_RADIUS_HIGHLIGHT_TYPES = new Set([
   "SAM Launcher",
+  "Advanced SAM",
+  "Radar Tower",
+  "Laser Air Defense",
   "Atom Bomb",
   "Hydrogen Bomb",
 ]);
