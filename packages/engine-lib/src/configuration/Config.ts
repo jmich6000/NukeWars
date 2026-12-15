@@ -190,6 +190,17 @@ export class Config {
     return 90;
   }
 
+  siloCooldown(type: UnitType): number {
+    return type === UnitType.AdvancedLaunchpad
+      ? Math.floor(this.SiloCooldown() / 2)
+      : this.SiloCooldown();
+  }
+
+  basicMissileSiloRange(width: number, height: number): number {
+    // A standard silo reaches a substantial regional area, not the whole map.
+    return Math.floor(Math.max(width, height) * 0.38);
+  }
+
   defensePostRange(): number {
     return 30;
   }
