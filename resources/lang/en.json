@@ -225,6 +225,10 @@
       "defense_post": "Increases defenses of nearby borders",
       "factory": "Creates railroads and spawns trains",
       "material_factory": "Pays 100k–250k when a train passes through each connected building",
+      "radar_tower": "Extends friendly SAM detection coverage",
+      "advanced_sam": "Long-range SAM with two shots and a quicker reload",
+      "laser_air_defense": "Short-range laser defence that targets drones only",
+      "advanced_launchpad": "Full-map launch range and faster reload; fires advanced weapons",
       "hydrogen_bomb": "Large explosion",
       "mirv": "Huge explosion, only targets selected player",
       "missile_silo": "Used to launch nukes",
@@ -3973,6 +3977,10 @@
     "missile_silo": "Missile Silo",
     "port": "Port",
     "sam_launcher": "SAM Launcher",
+    "radar_tower": "Radar Tower",
+    "advanced_sam": "Advanced SAM",
+    "laser_air_defense": "Laser Air Defense",
+    "advanced_launchpad": "Advanced Launchpad",
     "warship": "Warship"
   },
   "update_available": {
