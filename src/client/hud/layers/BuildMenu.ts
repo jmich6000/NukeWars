@@ -118,6 +118,13 @@ const buildTable: BuildItemDisplay[][] = [
       key: "unit_type.factory",
       countable: true,
     },
+    {
+      unitType: UnitType.MaterialFactory,
+      icon: factoryIcon,
+      description: "build_menu.desc.material_factory",
+      key: "unit_type.material_factory",
+      countable: true,
+    },
   ],
 ];
 
