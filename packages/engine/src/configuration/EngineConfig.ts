@@ -386,6 +386,14 @@ export class EngineConfig extends Config {
           (numUnits: number) => Math.min(3_000_000, (numUnits + 1) * 1_500_000),
           UnitType.SAMLauncher,
         );
+      case UnitType.RadarTower:
+        return this.costWrapper(() => 1_000_000, UnitType.RadarTower);
+      case UnitType.AdvancedSAM:
+        return this.costWrapper(() => 15_000_000, UnitType.AdvancedSAM);
+      case UnitType.LaserAirDefense:
+        return this.costWrapper(() => 5_000_000, UnitType.LaserAirDefense);
+      case UnitType.AdvancedLaunchpad:
+        return this.costWrapper(() => 15_000_000, UnitType.AdvancedLaunchpad);
       case UnitType.City:
         return this.costWrapper(
           (numUnits: number) => Math.min(1_000_000, pow2(numUnits) * 125_000),
