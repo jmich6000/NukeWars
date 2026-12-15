@@ -44,7 +44,13 @@ export function structureExecution(structure: Unit): Execution {
     case UnitType.DefensePost:
       return new DefensePostExecution(structure);
     case UnitType.SAMLauncher:
+    case UnitType.AdvancedSAM:
       return new SAMLauncherExecution(structure.owner(), null, structure);
+    case UnitType.RadarTower:
+    case UnitType.AdvancedLaunchpad:
+      return new MissileSiloExecution(structure);
+    case UnitType.LaserAirDefense:
+      return new DefensePostExecution(structure);
     case UnitType.City:
       return new CityExecution(structure);
     case UnitType.Factory:
@@ -222,6 +228,10 @@ export class ConstructionExecution implements Execution {
       case UnitType.MissileSilo:
       case UnitType.DefensePost:
       case UnitType.SAMLauncher:
+      case UnitType.RadarTower:
+      case UnitType.AdvancedSAM:
+      case UnitType.LaserAirDefense:
+      case UnitType.AdvancedLaunchpad:
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.MaterialFactory:
@@ -241,6 +251,10 @@ export class ConstructionExecution implements Execution {
       case UnitType.MissileSilo:
       case UnitType.DefensePost:
       case UnitType.SAMLauncher:
+      case UnitType.RadarTower:
+      case UnitType.AdvancedSAM:
+      case UnitType.LaserAirDefense:
+      case UnitType.AdvancedLaunchpad:
       case UnitType.City:
       case UnitType.Factory:
       case UnitType.MaterialFactory:
