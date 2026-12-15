@@ -236,7 +236,9 @@
       "missile_silo": "Used to launch nukes",
       "port": "Sends trade ships to generate gold",
       "sam_launcher": "Defends against incoming nukes",
-      "warship": "Captures trade ships, destroys ships and boats"
+      "warship": "Captures trade ships, destroys ships and boats",
+      "submarine": "Stealthy underwater unit; launches four nukes before a long reload",
+      "frigate": "Anti-submarine escort; vulnerable to battleships and ignores other ships"
     },
     "not_enough_money": "Not enough money",
     "requires": "Requires {unit}",
@@ -3985,7 +3987,9 @@
     "missile_silo": "Missile Silo",
     "port": "Port",
     "sam_launcher": "SAM Launcher",
-    "warship": "Warship"
+    "warship": "Warship",
+    "submarine": "Submarine",
+    "frigate": "Frigate"
   },
   "update_available": {
     "desktop": "A new version of OpenFront is available. It will download in the background; reload from the update bar once it is ready.",
