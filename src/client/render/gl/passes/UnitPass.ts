@@ -46,6 +46,8 @@ import {
   UT_MIRV_WARHEAD,
   UT_SAM_MISSILE,
   UT_SHELL,
+  UT_SUBMARINE,
+  UT_FRIGATE,
   UT_TRADE_SHIP,
   UT_TRAIN,
   UT_TRANSPORT,
@@ -294,6 +296,8 @@ export class UnitPass {
     // Use existing sprites until NukeWars has a dedicated projectile atlas.
     this.typeToAtlasCol.set(UT_DRONE, UNIT_ORDER.indexOf(UT_TRANSPORT));
     this.typeToAtlasCol.set(UT_CRUISE_MISSILE, UNIT_ORDER.indexOf(UT_ATOM_BOMB));
+    this.typeToAtlasCol.set(UT_SUBMARINE, UNIT_ORDER.indexOf(UT_TRANSPORT));
+    this.typeToAtlasCol.set(UT_FRIGATE, UNIT_ORDER.indexOf(UT_WARSHIP));
 
     // Compile shaders
     this.program = createProgram(
