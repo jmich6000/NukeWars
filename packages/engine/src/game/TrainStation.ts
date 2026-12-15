@@ -56,6 +56,7 @@ class FactoryStopHandler implements TrainStopHandler {
     station: TrainStation,
     trainExecution: TrainExecution,
   ): void {
+    if (!trainExecution.isMaterialFactoryTrain()) return;
     const stationOwner = station.unit.owner();
     const trainOwner = trainExecution.owner();
     // Derive a fresh deterministic roll from the stop, so replay/snapshot
@@ -271,6 +272,28 @@ export class Cluster {
       }
     }
     return false;
+  }
+
+  randomFactoryDestination(
+    player: Player,
+    source: TrainStation,
+    random: PseudoRandom,
+  ): TrainStation | null {
+    let selected: TrainStation | null = null;
+    let eligibleSeen = 0;
+    for (const station of this.stations) {
+      const type = station.unit.type();
+      if (
+        station === source ||
+        (type !== UnitType.Factory && type !== UnitType.MaterialFactory) ||
+        !station.tradeAvailable(player)
+      ) {
+        continue;
+      }
+      eligibleSeen++;
+      if (random.nextInt(0, eligibleSeen) === 0) selected = station;
+    }
+    return selected;
   }
 
   randomTradeDestination(
