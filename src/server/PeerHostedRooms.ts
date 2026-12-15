@@ -173,7 +173,7 @@ export class PeerHostedRooms {
 
     const name = PeerDisplayNameSchema.safeParse(displayName);
     if (!name.success) {
-      throw new Error("Invalid peer display name");
+      return { ok: false, code: "invalid_message" };
     }
     if (room.peers.size >= this.maxPeersPerRoom) {
       return { ok: false, code: "room_full" };
