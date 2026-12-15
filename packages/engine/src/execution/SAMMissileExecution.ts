@@ -47,7 +47,7 @@ export class SAMMissileExecution implements Execution {
   init(mg: Game, ticks: number): void {
     this.pathFinder = PathFinding.Air(mg);
     this.mg = mg;
-    this.speed = this.mg.config().defaultSamMissileSpeed();
+    this.speed = this.mg.config().samMissileSpeed(this.ownerUnit.type());
     this.tick(ticks);
   }
 
