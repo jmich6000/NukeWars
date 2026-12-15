@@ -224,6 +224,13 @@ export const PeerHostedClientMessageSchema = z.discriminatedUnion("type", [
       lastTurn: z.number().int().nonnegative(),
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("spectate"),
+      version: VersionSchema,
+      spectator: z.boolean(),
+    })
+    .strict(),
 ]);
 
 export const PeerHostedServerMessageSchema = z.discriminatedUnion("type", [
