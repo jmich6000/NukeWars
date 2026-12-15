@@ -14,11 +14,11 @@
  */
 
 import type { UnitState } from "../../types";
-import { UT_SAM_LAUNCHER } from "../../types";
+import { UT_SAM_LAUNCHER, UT_ADVANCED_SAM, UT_RADAR_TOWER } from "../../types";
 import { DynamicInstanceBuffer } from "../DynamicBuffer";
 import type { RenderSettings } from "../RenderSettings";
 import { createProgram } from "../utils/GlUtils";
-import { samRange } from "../utils/NukeTrajectory";
+import { advancedSamRange, RADAR_TOWER_RANGE, samRange } from "../utils/NukeTrajectory";
 
 import fragSrc from "../shaders/sam-radius/sam-radius.frag.glsl?raw";
 import vertSrc from "../shaders/sam-radius/sam-radius.vert.glsl?raw";
@@ -356,10 +356,16 @@ export class SAMRadiusPass {
     this.dirtyGroups.clear();
 
     for (const u of structures.values()) {
-      if (u.unitType !== UT_SAM_LAUNCHER || !u.isActive) continue;
+      if (
+        (u.unitType !== UT_SAM_LAUNCHER &&
+          u.unitType !== UT_ADVANCED_SAM &&
+          u.unitType !== UT_RADAR_TOWER) ||
+        !u.isActive
+      ) continue;
       const isFriendly =
         u.ownerID === this.localPlayerID || this.allies.has(u.ownerID);
       const bg = this.getSAMBaseGroup(u, isFriendly);
+      if (u.unitType === UT_RADAR_TOWER) continue;
       const startTick = u.samUpgradeStartTick;
       const duration = u.samUpgradeDuration ?? 0;
       if (
@@ -373,13 +379,32 @@ export class SAMRadiusPass {
     this.hasUpgradingSAM = this.dirtyGroups.size > 0;
 
     for (const u of structures.values()) {
-      if (u.unitType !== UT_SAM_LAUNCHER || !u.isActive) continue;
+      if (
+        (u.unitType !== UT_SAM_LAUNCHER &&
+          u.unitType !== UT_ADVANCED_SAM &&
+          u.unitType !== UT_RADAR_TOWER) ||
+        !u.isActive
+      ) continue;
       const isFriendly =
         u.ownerID === this.localPlayerID || this.allies.has(u.ownerID);
       const bg = this.getSAMBaseGroup(u, isFriendly);
       const color = this.getSAMColor(u.ownerID, isFriendly);
       const x = u.pos % w;
       const y = (u.pos - x) / w;
+      if (u.unitType === UT_RADAR_TOWER) {
+        circles.push({
+          x,
+          y,
+          radius: RADAR_TOWER_RANGE,
+          r: color[0],
+          g: color[1],
+          b: color[2],
+          alpha: isFriendly ? 0.9 : 0.35,
+          group: bg * 2,
+          spin: 0,
+        });
+        continue;
+      }
       this.pushSAMCircles(
         circles,
         u,
@@ -418,7 +443,8 @@ export class SAMRadiusPass {
     ) {
       const elapsed = continuousTick - startTick;
       const progress = Math.max(0, Math.min(1, elapsed / duration));
-      const targetRadius = samRange(u.samUpgradeTargetLevel ?? 0);
+      const rangeForLevel = u.unitType === UT_ADVANCED_SAM ? advancedSamRange : samRange;
+      const targetRadius = rangeForLevel(u.samUpgradeTargetLevel ?? 0);
       const startRange = u.samUpgradeStartRange ?? 0;
       const currentRadius = startRange + (targetRadius - startRange) * progress;
 
@@ -451,7 +477,7 @@ export class SAMRadiusPass {
       circles.push({
         x,
         y,
-        radius: samRange(u.level),
+        radius: u.unitType === UT_ADVANCED_SAM ? advancedSamRange(u.level) : samRange(u.level),
         r: color[0],
         g: color[1],
         b: color[2],
@@ -464,7 +490,7 @@ export class SAMRadiusPass {
         circles.push({
           x,
           y,
-          radius: samRange(u.level),
+          radius: u.unitType === UT_ADVANCED_SAM ? advancedSamRange(u.level) : samRange(u.level),
           r: color[0],
           g: color[1],
           b: color[2],
