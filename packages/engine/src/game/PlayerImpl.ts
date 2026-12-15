@@ -1713,9 +1713,17 @@ export class PlayerImpl implements Player {
     }
 
     // only get missilesilos that are not on cooldown and not under construction
-    const readySilos = this.units(UnitType.MissileSilo).filter(
+    const readySilos = [
+      ...this.units(UnitType.MissileSilo),
+      ...this.units(UnitType.AdvancedLaunchpad),
+    ].filter(
       (silo) =>
-        silo.isActive() && !silo.isInCooldown() && !silo.isUnderConstruction(),
+        silo.isActive() &&
+        !silo.isInCooldown() &&
+        !silo.isUnderConstruction() &&
+        (silo.type() === UnitType.AdvancedLaunchpad ||
+          mg.euclideanDistSquared(silo.tile(), tile) <=
+            config.basicMissileSiloRange(mg.width(), mg.height()) ** 2),
     );
     readySilos.sort(
       (a, b) =>
