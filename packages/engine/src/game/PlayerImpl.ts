@@ -1662,6 +1662,11 @@ export class PlayerImpl implements Player {
       case UnitType.Factory:
       case UnitType.MaterialFactory:
         return this.landBasedStructureSpawn(targetTile, validTiles);
+      case UnitType.RadarTower:
+      case UnitType.AdvancedSAM:
+      case UnitType.LAD:
+      case UnitType.AdvancedLaunchpad:
+        return this.landBasedStructureSpawn(targetTile, validTiles);
       default:
         assertNever(unitType);
     }
