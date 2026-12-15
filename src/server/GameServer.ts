@@ -614,6 +614,9 @@ export class GameServer {
         if (client === undefined) {
           return finish({ status: 404, error: "player is no longer in the lobby" });
         }
+        if (client.spectator) {
+          return finish({ status: 403, error: "spectators cannot select a team" });
+        }
         if (
           this.gameConfig.gameMode !== GameMode.Team ||
           this.gameConfig.gameType !== GameType.Private
