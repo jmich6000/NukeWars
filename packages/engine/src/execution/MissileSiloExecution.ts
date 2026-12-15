@@ -37,8 +37,11 @@ export class MissileSiloExecution implements Execution {
       return;
     }
 
-    const cooldown =
-      this.mg.config().SiloCooldown() - (this.mg.ticks() - frontTime);
+    const reloadTime =
+      this.silo.type() === UnitType.AdvancedLaunchpad
+        ? this.mg.config().AdvancedLaunchpadCooldown()
+        : this.mg.config().SiloCooldown();
+    const cooldown = reloadTime - (this.mg.ticks() - frontTime);
 
     if (cooldown <= 0) {
       this.silo.reloadMissile();
