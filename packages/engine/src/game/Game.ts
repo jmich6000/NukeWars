@@ -122,6 +122,14 @@ export interface UnitParamsMap {
 
   [UnitType.SAMLauncher]: Record<string, never>;
 
+  [UnitType.RadarTower]: Record<string, never>;
+
+  [UnitType.AdvancedSAM]: Record<string, never>;
+
+  [UnitType.LaserAirDefense]: Record<string, never>;
+
+  [UnitType.AdvancedLaunchpad]: Record<string, never>;
+
   [UnitType.City]: Record<string, never>;
 }
 
