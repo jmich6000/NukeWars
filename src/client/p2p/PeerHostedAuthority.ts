@@ -24,7 +24,11 @@ import {
   GameMapType,
   GameType,
 } from "@openfront/engine-api/game/GameTypes";
+import {
+  parseClientAnonymize,
+} from "@openfront/shared/WireSchemas";
 import type {
+  ClientAnonymize,
   GameInfo,
   ServerMessage,
   WireGameStartInfo,
@@ -53,6 +57,7 @@ export interface PeerHostedPlayer {
   peerId: string | null;
   username: string;
   clanTag: string | null;
+  anonymize?: ClientAnonymize;
   isLobbyCreator?: boolean;
   spectator?: boolean;
   teamIndex?: number;
@@ -64,6 +69,7 @@ export interface PeerHostedAuthorityOptions {
   gameConfig?: GameConfig;
   hostName: string;
   hostClanTag: string | null;
+  hostAnonymize?: ClientAnonymize;
   hostClientID?: ClientID;
   lobbyCreatedAt?: number;
   turnIntervalMs?: number;
@@ -130,6 +136,7 @@ export class PeerHostedAuthority {
       peerId: null,
       username: options.hostName,
       clanTag: options.hostClanTag,
+      anonymize: options.hostAnonymize,
       isLobbyCreator: true,
     });
 
@@ -376,6 +383,7 @@ export class PeerHostedAuthority {
         peerId,
         username: message.username,
         clanTag: message.clanTag,
+        anonymize: message.anonymize,
         spectator: message.spectator === true,
       });
       this.publishLobby();
@@ -520,6 +528,14 @@ export class PeerHostedAuthority {
     target: PeerHostedPlayer,
   ): boolean {
     if (this.gameConfig.disableClanTags) return false;
+    const personalPrivacy = parseClientAnonymize(target.anonymize);
+    if (
+      personalPrivacy.anonymized &&
+      (this.gameConfig.gameMode === GameMode.FFA ||
+        personalPrivacy.hideClanTagInTeams)
+    ) {
+      return false;
+    }
     if (!this.gameConfig.anonymizeNames) return true;
     // Same-team identity reveal is intentionally narrower than a full reveal.
     if (
