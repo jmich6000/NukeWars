@@ -581,7 +581,7 @@ export class PeerHostedAuthority {
       lobbyCreatorClientID: this.hostClientID,
       serverTime: Date.now(),
       startsAt: this.startsAt,
-      gameConfig: this.gameConfig,
+      gameConfig: sanitizeConfigForWire(this.gameConfig),
     };
   }
 
