@@ -552,7 +552,12 @@ export class Transport {
     }
 
     const inviteToken = InviteTokenSchema.parse(session.inviteToken);
-    const connection = session.connection ?? new PeerHostedConnection();
+    const connection =
+      session.connection ??
+      new PeerHostedConnection({
+        signallingUrl:
+          session.signallingUrl ?? `${ClientEnv.serverWsBase()}/p2p`,
+      });
     this.peerHostedConnection = connection;
     this.peerHostedUnsubscribeData = connection.subscribeData(
       (peerId, payload) => this.onPeerHostedData(peerId, payload),
