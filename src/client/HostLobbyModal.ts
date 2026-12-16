@@ -26,6 +26,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { ClientEnv } from "src/client/ClientEnv";
 import { generateID } from "@openfront/shared/SharedUtil";
 import { PeerHostedConnection } from "./p2p/PeerHostedConnection";
+import { MAX_PEER_HOSTED_CONNECTIONS } from "@openfront/shared/PeerHostedProtocol";
 import {
   calculateServerTimeOffset,
   getSecondsUntilServerTimestamp,
@@ -757,13 +758,13 @@ export class HostLobbyModal extends BaseModal {
         .checked=${this.playerLimit}
         .inputId=${"player-limit-value"}
         .inputMin=${2}
-        .inputMax=${1000}
+        .inputMax=${this.peerHostedInviteToken ? MAX_PEER_HOSTED_CONNECTIONS : 1000}
         .inputValue=${this.playerLimitValue}
         .inputAriaLabel=${translateText("host_modal.player_limit")}
         .inputPlaceholder=${translateText(
           "host_modal.player_limit_placeholder",
         )}
-        .defaultInputValue=${50}
+        .defaultInputValue=${this.peerHostedInviteToken ? MAX_PEER_HOSTED_CONNECTIONS : 50}
         .minValidOnEnable=${2}
         .onToggle=${this.handlePlayerLimitToggle}
         .onInput=${this.handlePlayerLimitValueChanges}
@@ -2187,7 +2188,14 @@ export class HostLobbyModal extends BaseModal {
     value: number | string | undefined,
   ) => {
     this.playerLimit = checked;
-    this.playerLimitValue = toOptionalNumber(value);
+    const requestedLimit = toOptionalNumber(value);
+    this.playerLimitValue =
+      requestedLimit === undefined
+        ? undefined
+        : Math.min(
+            requestedLimit,
+            this.peerHostedInviteToken ? MAX_PEER_HOSTED_CONNECTIONS : 1000,
+          );
     this.markPlayerLimitSettled();
     void this.putGameConfig();
   };
@@ -2198,7 +2206,10 @@ export class HostLobbyModal extends BaseModal {
 
   private handlePlayerLimitValueChanges = (e: Event) => {
     const input = e.target as HTMLInputElement;
-    const value = parseBoundedIntegerFromInput(input, { min: 2, max: 1000 });
+    const value = parseBoundedIntegerFromInput(input, {
+      min: 2,
+      max: this.peerHostedInviteToken ? MAX_PEER_HOSTED_CONNECTIONS : 1000,
+    });
     if (value === undefined) {
       return;
     }
@@ -2441,7 +2452,10 @@ export class HostLobbyModal extends BaseModal {
       this.markPlayerLimitSettled();
     }
     if (config.playerLimitValue !== undefined) {
-      this.playerLimitValue = config.playerLimitValue;
+      this.playerLimitValue = Math.min(
+        config.playerLimitValue,
+        this.peerHostedInviteToken ? MAX_PEER_HOSTED_CONNECTIONS : 1000,
+      );
     }
     if (config.startDelayValue !== undefined) {
       this.startDelayValue = config.startDelayValue;
