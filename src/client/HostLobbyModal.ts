@@ -55,6 +55,7 @@ import { inviteFriendsButton } from "./components/ui/InviteFriendsButton";
 import { modalHeader } from "./components/ui/ModalHeader";
 import { fetchCosmetics, InsufficientCurrency } from "./Cosmetics";
 import { gamePortal } from "./GamePortal";
+import { ensureServerList } from "./ServerList";
 import { whenModalLoaded } from "./LazyModals";
 import {
   SendSetLobbyMapEvent,
@@ -237,6 +238,7 @@ export class HostLobbyModal extends BaseModal {
   private leaveLobbyOnClose = true;
   private peerHostedConnection: PeerHostedConnection | null = null;
   @state() private peerHostedInviteToken = "";
+  @state() private peerHostedSignallingOrigin = "";
   @state() private peerHostedReady = false;
   @state() private peerHostedError = "";
   @state() private clanOverflowBlocked = false;
@@ -449,7 +451,7 @@ export class HostLobbyModal extends BaseModal {
 
   private async buildLobbyUrl(): Promise<string> {
     if (this.peerHostedInviteToken) {
-      return `${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}`;
+      return `${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}?signal=${encodeURIComponent(this.peerHostedSignallingOrigin)}`;
     }
     if (gamePortal.isOnGamePortal()) {
       const link = await gamePortal.createInviteLink(this.lobbyId);
@@ -531,7 +533,7 @@ export class HostLobbyModal extends BaseModal {
         const copy = this.peerHostedInviteToken
           ? this.peerHostedReady
             ? html`<copy-button
-              .copyText=${`${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}`}
+              .copyText=${`${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}?signal=${encodeURIComponent(this.peerHostedSignallingOrigin)}`}
               display-text="Invite link"
             ></copy-button>`
             : html`<span class="text-xs text-white/50">Connecting lobby…</span>`
@@ -1259,15 +1261,21 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private async createPeerHostedLobby(): Promise<void> {
-    const connection = new PeerHostedConnection({
-      callbacks: {
-        onError: (message) => {
-          this.peerHostedError = message;
-        },
-      },
-    });
-    this.peerHostedConnection = connection;
+    let connection: PeerHostedConnection | null = null;
     try {
+      // On the production site the page may be served from a static origin.
+      // Select a game server and use its master endpoint for signalling.
+      await ensureServerList();
+      this.peerHostedSignallingOrigin = ClientEnv.serverWsBase();
+      connection = new PeerHostedConnection({
+        signallingUrl: `${this.peerHostedSignallingOrigin}/p2p`,
+        callbacks: {
+          onError: (message) => {
+            this.peerHostedError = message;
+          },
+        },
+      });
+      this.peerHostedConnection = connection;
       const room = await connection.createRoom("Host");
       this.peerHostedInviteToken = room.inviteToken;
       this.peerHostedReady = false;
@@ -1276,8 +1284,6 @@ export class HostLobbyModal extends BaseModal {
       const url = await this.constructUrl();
       this.updateLobbyHistory(url);
       await this.updateComplete;
-      void (this.querySelector("copy-button") as CopyButton)?.handleCopy();
-
       this.dispatchEvent(
         new CustomEvent("join-lobby", {
           detail: {
@@ -1294,7 +1300,7 @@ export class HostLobbyModal extends BaseModal {
         }),
       );
     } catch (error) {
-      connection.close();
+      connection?.close();
       if (this.peerHostedConnection === connection) {
         this.peerHostedConnection = null;
       }
@@ -1423,6 +1429,7 @@ export class HostLobbyModal extends BaseModal {
     this.disabledUnits = [];
     this.lobbyId = "";
     this.peerHostedInviteToken = "";
+    this.peerHostedSignallingOrigin = "";
     this.peerHostedReady = false;
     this.peerHostedError = "";
     this.clients = [];
