@@ -95,7 +95,10 @@ export class PeerHostedAuthority {
   private started = false;
   private paused = false;
   private turnTimer: ReturnType<typeof setInterval> | null = null;
+  private prestartTimer: ReturnType<typeof setTimeout> | null = null;
+  // Set during the final two-second preload window; prevents any new seats.
   private startTimer: ReturnType<typeof setTimeout> | null = null;
+  private startsAt: number | undefined;
   private unsubscribeData: (() => void) | null = null;
   private unsubscribePeerLeft: (() => void) | null = null;
 
@@ -145,10 +148,40 @@ export class PeerHostedAuthority {
     this.publishLobby();
   }
 
-  startGame(): WireGameStartInfo {
-    if (this.started || this.startTimer !== null) {
-      throw new Error("This match is already starting or has started.");
+  /**
+   * Mirrors the existing private-lobby Start/Cancel control. The selected
+   * startDelay is counted down first; the engine's usual two-second prestart
+   * window is then sent to every browser so map loading can finish.
+   */
+  toggleGameStartTimer(): void {
+    if (this.started || this.startTimer !== null) return;
+
+    if (this.startsAt !== undefined) {
+      if (this.prestartTimer !== null) {
+        clearTimeout(this.prestartTimer);
+        this.prestartTimer = null;
+      }
+      this.startsAt = undefined;
+      this.publishLobby();
+      return;
     }
+
+    const delayMs = Math.max(0, this.gameConfig.startDelay ?? 0) * 1000;
+    this.startsAt = Date.now() + delayMs;
+    this.publishLobby();
+
+    const waitBeforePrestart = Math.max(0, delayMs - 2_000);
+    this.prestartTimer = setTimeout(() => {
+      this.prestartTimer = null;
+      this.beginPrestart();
+    }, waitBeforePrestart);
+  }
+
+  private beginPrestart(): void {
+    if (this.started || this.startsAt === undefined) return;
+
+    // Capture the roster and settings at the same point the game server
+    // commits to prestart. The host may edit both during the countdown.
     const gameStartInfo: GameStartInfo = {
       gameID: this.options.gameID,
       lobbyCreatedAt: this.startedAt,
@@ -166,7 +199,6 @@ export class PeerHostedAuthority {
         })),
     };
     const wireInfo = toWireGameStartInfo(gameStartInfo);
-
     const prestart: ServerMessage = {
       type: "prestart",
       gameMap: this.gameConfig.gameMap,
@@ -175,12 +207,11 @@ export class PeerHostedAuthority {
     this.options.onLocalMessage(prestart);
     this.broadcastServerMessage(prestart);
 
-    // Match the existing server's prestart window so every browser has a
-    // moment to preload the selected map before it receives the start frame.
     this.startTimer = setTimeout(() => {
       this.startTimer = null;
       if (this.started) return;
       this.started = true;
+      this.startsAt = undefined;
       this.sendServerMessageToAll((clientID) => ({
         type: "start",
         gameStartInfo: wireInfo,
@@ -193,7 +224,6 @@ export class PeerHostedAuthority {
         this.options.turnIntervalMs ?? 100,
       );
     }, 2_000);
-    return wireInfo;
   }
 
   receiveLocalIntent(intent: Intent): void {
@@ -204,7 +234,7 @@ export class PeerHostedAuthority {
       } else if (intent.type === "set_lobby_team") {
         this.setLobbyTeam(intent.targetClientID, intent.teamIndex);
       } else if (intent.type === "toggle_game_start_timer") {
-        this.startGame();
+        this.toggleGameStartTimer();
       }
       return;
     }
@@ -243,6 +273,10 @@ export class PeerHostedAuthority {
     if (this.startTimer !== null) {
       clearTimeout(this.startTimer);
       this.startTimer = null;
+    }
+    if (this.prestartTimer !== null) {
+      clearTimeout(this.prestartTimer);
+      this.prestartTimer = null;
     }
     this.unsubscribeData?.();
     this.unsubscribeData = null;
@@ -423,6 +457,7 @@ export class PeerHostedAuthority {
       })),
       lobbyCreatorClientID: this.hostClientID,
       serverTime: Date.now(),
+      startsAt: this.startsAt,
       gameConfig: this.gameConfig,
     };
     this.options.onLocalMessage({
