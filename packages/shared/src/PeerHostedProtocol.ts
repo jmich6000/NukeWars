@@ -5,7 +5,11 @@ import {
   JoinUsernameSchema,
 } from "@openfront/engine-api/Schemas";
 import { z } from "zod";
-import { GameInfoSchema, ServerMessageSchema } from "./WireSchemas";
+import {
+  ClientAnonymizeSchema,
+  GameInfoSchema,
+  ServerMessageSchema,
+} from "./WireSchemas";
 
 /**
  * Signalling protocol for private, browser-hosted NukeWars matches.
@@ -212,6 +216,7 @@ export const PeerHostedClientMessageSchema = z.discriminatedUnion("type", [
       version: VersionSchema,
       username: JoinUsernameSchema,
       clanTag: ClanTagSchema,
+      anonymize: ClientAnonymizeSchema.optional(),
       spectator: z.boolean().optional(),
     })
     .strict(),
