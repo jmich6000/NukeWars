@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import {
+  MAX_PEER_HOSTED_CONNECTIONS,
   InviteTokenSchema,
   PeerDescriptorSchema,
   PeerDisplayNameSchema,
@@ -13,7 +14,7 @@ import type {
 } from "@openfront/shared/PeerHostedProtocol";
 
 export const DEFAULT_PEER_ROOM_TTL_MS = 60 * 60 * 1000;
-export const DEFAULT_MAX_PEERS_PER_ROOM = 16;
+export const DEFAULT_MAX_PEERS_PER_ROOM = MAX_PEER_HOSTED_CONNECTIONS;
 
 export type PeerRoomErrorCode =
   | "room_not_found"
