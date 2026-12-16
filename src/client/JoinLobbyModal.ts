@@ -108,6 +108,7 @@ export class JoinLobbyModal extends BaseModal {
   @state() private gameConfig: GameConfig | null = null;
   @state() private currentLobbyId: string = "";
   @state() private peerHostedInviteToken = "";
+  @state() private peerHostedSignallingOrigin = "";
   @state() private currentClientID: string = "";
   // The map's nation count. Null until the map manifest loads: the config panel
   // now renders while still connecting, and a numeric 0 would make any numeric
@@ -252,7 +253,7 @@ export class JoinLobbyModal extends BaseModal {
     const copy = canShare
       ? this.peerHostedInviteToken
         ? html`<copy-button
-            .copyText=${`${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}`}
+            .copyText=${`${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}?signal=${encodeURIComponent(this.peerHostedSignallingOrigin)}`}
             display-text="Invite link"
           ></copy-button>`
         : html`<copy-button .lobbyId=${this.currentLobbyId}></copy-button>`
@@ -900,11 +901,16 @@ export class JoinLobbyModal extends BaseModal {
         : "";
     if (peerHostedInviteToken) {
       this.peerHostedInviteToken = peerHostedInviteToken;
+      this.peerHostedSignallingOrigin =
+        typeof args?.peerHostedSignallingOrigin === "string"
+          ? args.peerHostedSignallingOrigin
+          : "";
       this.startTrackingLobby("peer-hosted");
       this.isConnecting = true;
       return;
     }
     this.peerHostedInviteToken = "";
+    this.peerHostedSignallingOrigin = "";
     if (lobbyId) {
       this.startTrackingLobby(lobbyId, lobbyInfo);
       // If opened with lobbyId but no lobbyInfo (URL join case), auto-join the lobby
@@ -994,6 +1000,7 @@ export class JoinLobbyModal extends BaseModal {
     this.stopLobbyUpdates();
     this.currentLobbyId = "";
     this.peerHostedInviteToken = "";
+    this.peerHostedSignallingOrigin = "";
     this.currentClientID = "";
     this.myFriends = [];
     this.clanOverflowBlocked = false;
