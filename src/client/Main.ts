@@ -1826,7 +1826,10 @@ class Client {
         return;
       }
       window.showPage?.("page-join-lobby");
-      modal.open({ peerHostedInviteToken: inviteToken });
+      modal.open({
+        peerHostedInviteToken: inviteToken,
+        peerHostedSignallingOrigin: signallingUrl.replace(/\\/p2p$/, ""),
+      });
       document.dispatchEvent(
         new CustomEvent("join-lobby", {
           detail: {
