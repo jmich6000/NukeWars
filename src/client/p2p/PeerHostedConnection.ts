@@ -265,15 +265,21 @@ export class PeerHostedConnection {
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    if (
-      this.signalling &&
-      this.signalling.readyState === WebSocket.OPEN
-    ) {
-      this.sendSignalling({
-        type: "leave_room",
-        version: P2P_PROTOCOL_VERSION,
-      });
-      this.signalling.close(1000, "left_room");
+    this.roomPromise?.reject(
+      new Error("The peer-hosted lobby connection was closed."),
+    );
+    this.roomPromise = undefined;
+    if (this.signalling) {
+      const socket = this.signalling;
+      if (socket.readyState === WebSocket.OPEN) {
+        this.sendSignalling({
+          type: "leave_room",
+          version: P2P_PROTOCOL_VERSION,
+        });
+      }
+      // close() also aborts a CONNECTING WebSocket; otherwise a modal closed
+      // during the initial handshake could leave an untracked open socket.
+      socket.close(1000, "left_room");
     }
     if (this.heartbeatTimer !== null) {
       window.clearInterval(this.heartbeatTimer);
@@ -308,9 +314,11 @@ export class PeerHostedConnection {
         const cleanup = () => {
           socket.removeEventListener("open", opened);
           socket.removeEventListener("error", failed);
+          socket.removeEventListener("close", failed);
         };
         socket.addEventListener("open", opened, { once: true });
         socket.addEventListener("error", failed, { once: true });
+        socket.addEventListener("close", failed, { once: true });
       });
       return;
     }
@@ -344,9 +352,11 @@ export class PeerHostedConnection {
       const cleanup = () => {
         socket.removeEventListener("open", opened);
         socket.removeEventListener("error", failed);
+        socket.removeEventListener("close", failed);
       };
       socket.addEventListener("open", opened, { once: true });
       socket.addEventListener("error", failed, { once: true });
+      socket.addEventListener("close", failed, { once: true });
     });
   }
 
