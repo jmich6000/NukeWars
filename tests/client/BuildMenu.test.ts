@@ -20,7 +20,7 @@ describe("BuildMenu unit entries", () => {
       UnitType.AdvancedSAM,
       UnitType.LaserAirDefense,
       UnitType.MaterialFactory,
-    ];
+    ] as const;
     const icons = addedUnits.map((unitType) => entries.get(unitType)?.icon);
 
     expect(icons.every((icon) => typeof icon === "string" && icon.length > 0)).toBe(true);

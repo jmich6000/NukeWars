@@ -9,7 +9,8 @@ import {
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import { GameEnv } from "@openfront/shared/configuration/Env";
 import { EventBus } from "@openfront/shared/EventBus";
-import { toWireGameStartInfo } from "@openfront/shared/SharedUtil";
+import { generateID, toWireGameStartInfo } from "@openfront/shared/SharedUtil";
+import { InviteTokenSchema } from "@openfront/shared/PeerHostedProtocol";
 import {
   encodeClientAnonymize,
   GameInfo,
@@ -20,6 +21,7 @@ import {
   WireGameStartInfo,
 } from "@openfront/shared/WireSchemas";
 import { ClientEnv } from "src/client/ClientEnv";
+import type { PeerHostedConnection } from "./p2p/PeerHostedConnection";
 import { renderNavVersion } from "src/client/GameVersion";
 import { responseHasLinkedIdentity } from "./AccountIdentity";
 import { adGatekeeper } from "./AdGatekeeper";
@@ -338,6 +340,12 @@ export interface JoinLobbyEvent {
   spectator?: boolean;
   // Host only: the play token the lobby was created under (see createLobby).
   creatorToken?: string;
+  peerHosted?: {
+    role: "host" | "guest";
+    inviteToken?: string;
+    signallingUrl?: string;
+    connection?: PeerHostedConnection;
+  };
 }
 
 /**
@@ -1745,6 +1753,105 @@ class Client {
   }
 
   private async handleUrl() {
+    // Browser-hosted friend lobbies use an opaque invite token rather than
+    // the server's game ID. Keep this route separate from /game/<id>, which
+    // remains the existing server-hosted join path.
+    const peerInviteMatch = window.location.pathname.match(
+      /^(?:\/v\/[^/]+)?\/join\/([^/]+)\/?$/,
+    );
+    if (peerInviteMatch) {
+      const parsedInvite = InviteTokenSchema.safeParse(
+        peerInviteMatch[1],
+      );
+      if (!parsedInvite.success) {
+        history.replaceState(null, "", "/");
+        void showInGameAlert("This friends-lobby invite link is invalid.");
+        return;
+      }
+      const inviteToken = parsedInvite.data;
+      const signalOriginParam = new URLSearchParams(window.location.search).get(
+        "signal",
+      );
+      let signallingUrl: string;
+      let signallingOrigin: string;
+      if (signalOriginParam !== null) {
+        try {
+          const signalOrigin = new URL(signalOriginParam);
+          const host = signalOrigin.hostname.toLowerCase();
+          const audience = ClientEnv.jwtAudience().toLowerCase();
+          const allowedHost =
+            host === audience ||
+            host.endsWith(`.${audience}`) ||
+            host.endsWith(".openfront.io") ||
+            host.endsWith(".openfront.dev") ||
+            (host === "localhost" && ClientEnv.env() === GameEnv.Dev);
+          const allowedProtocol =
+            signalOrigin.protocol === "wss:" ||
+            (signalOrigin.protocol === "ws:" &&
+              ClientEnv.env() === GameEnv.Dev &&
+              host === "localhost");
+          if (
+            !allowedHost ||
+            !allowedProtocol ||
+            signalOrigin.pathname !== "/" ||
+            signalOrigin.username !== "" ||
+            signalOrigin.password !== "" ||
+            signalOrigin.search !== "" ||
+            signalOrigin.hash !== ""
+          ) {
+            throw new Error("The invite points to an unsupported signalling server.");
+          }
+          signallingOrigin = `${signalOrigin.protocol}//${signalOrigin.host}`;
+          signallingUrl = `${signallingOrigin}/p2p`;
+        } catch (error) {
+          console.warn("Rejected peer-hosted signalling server in invite:", error);
+          history.replaceState(null, "", "/");
+          void showInGameAlert("This friends-lobby invite link has an invalid server address.");
+          return;
+        }
+      } else {
+        try {
+          await ensureServerList();
+          signallingOrigin = ClientEnv.serverWsBase();
+          signallingUrl = `${signallingOrigin}/p2p`;
+        } catch (error) {
+          console.warn("No signalling server is available for this invite:", error);
+          void showInGameAlert("Could not find a game server for this friends-lobby invite.");
+          return;
+        }
+      }
+      await loadModal("join-lobby-modal").catch((error) => {
+        console.error("join-lobby-modal failed to load:", error);
+      });
+      const modal = this.loadedJoinModal();
+      if (!modal) {
+        void showInGameAlert("The friends lobby screen could not be opened.");
+        return;
+      }
+      window.showPage?.("page-join-lobby");
+      modal.open({
+        peerHostedInviteToken: inviteToken,
+        peerHostedSignallingOrigin: signallingOrigin,
+      });
+      document.dispatchEvent(
+        new CustomEvent("join-lobby", {
+          detail: {
+            gameID: generateID(),
+            source: "private",
+            peerHosted: {
+              role: "guest",
+              inviteToken,
+              signallingUrl,
+            },
+          } as JoinLobbyEvent,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        }),
+      );
+      return;
+    }
+
     // Portals carry the invite in their own URL, not our hash.
     if (gamePortal.isOnGamePortal()) {
       const lobbyId = await gamePortal.getInviteGameId();
@@ -2219,7 +2326,9 @@ class Client {
       // withholds it for public FFA too, for the same reason the invite
       // button hides there: a friend joining that match is a team.
       lobbyId:
-        lobby.source === "singleplayer" || lobby.gameRecord !== undefined
+        lobby.peerHosted !== undefined ||
+        lobby.source === "singleplayer" ||
+        lobby.gameRecord !== undefined
           ? undefined
           : presenceLobbyId(joinConfig, lobby.gameID),
     };
@@ -2273,6 +2382,7 @@ class Client {
     }
     // Only update URL immediately for private lobbies, not public ones
     if (
+      lobby.peerHosted === undefined &&
       lobby.source !== "public" &&
       lobby.source !== "singleplayer" &&
       !lobby.gameRecord
@@ -2462,6 +2572,7 @@ class Client {
         snapshot: lobby.snapshot,
         spectator: lobby.spectator,
         creatorToken: lobby.creatorToken,
+        peerHosted: lobby.peerHosted,
       });
 
       if (this.mostRecentJoinEvent !== event.timeStamp) {
@@ -2566,7 +2677,15 @@ class Client {
       setInGameSignal(true);
 
       const lobbyIdHidden = !this.userSettings.lobbyIdVisibility();
-      if (
+      if (lobby.peerHosted !== undefined) {
+        // Keep the /join/<token> URL: the synthetic local game ID is not a
+        // server-addressable lobby ID and must never replace the invite link.
+        history.pushState(
+          null,
+          "",
+          window.location.pathname + window.location.search,
+        );
+      } else if (
         isReplayShellHost(window.location.hostname) ||
         isSingleplayer ||
         lobby.gameRecord !== undefined
@@ -2746,7 +2865,8 @@ class Client {
         const pathname = window.location.pathname;
         const matchesCanceledLobby =
           typeof canceledLobby === "string"
-            ? pathname === ClientEnv.gamePath(canceledLobby) ||
+            ? pathname.startsWith("/join/") ||
+              pathname === ClientEnv.gamePath(canceledLobby) ||
               pathname === "/streamer-mode"
             : pathname.startsWith("/join/") || pathname === "/streamer-mode";
         if (matchesCanceledLobby) {
@@ -2889,6 +3009,7 @@ class Client {
   ): Promise<string | null> {
     if (signal?.aborted) return null;
     if (
+      lobby.peerHosted !== undefined ||
       ClientEnv.env() === GameEnv.Dev ||
       isSteamShell() ||
       // Single-player and replays: no server to verify a token against (and

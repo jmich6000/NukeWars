@@ -130,6 +130,7 @@ import { createCanvas } from "./Utils";
 import { GameView, PlayerView } from "./view";
 import { WebGLFrameBuilder } from "./WebGLFrameBuilder";
 import { WorkerClient } from "./WorkerClient";
+import type { PeerHostedConnection } from "./p2p/PeerHostedConnection";
 
 export interface LobbyConfig {
   cosmetics: PlayerCosmeticRefs;
@@ -159,6 +160,14 @@ export interface LobbyConfig {
   // Notified at most once per joinLobby session when the server admits the
   // player while lobbyConfig.turnstileToken is non-empty.
   onTurnstileTokenAdmitted?: () => void;
+  // Browser-hosted friends match. Host supplies the room connection it
+  // created in the lobby modal; guests supply its invite token.
+  peerHosted?: {
+    role: "host" | "guest";
+    inviteToken?: string;
+    signallingUrl?: string;
+    connection?: PeerHostedConnection;
+  };
 }
 
 export interface JoinLobbyResult {

@@ -30,6 +30,7 @@ const droneIcon = assetUrl("images/DroneIconWhite.svg");
 const cruiseMissileIcon = assetUrl("images/CruiseMissileIconWhite.svg");
 const submarineIcon = assetUrl("images/SubmarineIconWhite.svg");
 const frigateIcon = assetUrl("images/FrigateIconWhite.svg");
+const warshipIcon = assetUrl("images/BattleshipIconWhite.svg");
 const advancedLaunchpadIcon = assetUrl("images/AdvancedLaunchpadIconWhite.svg");
 const radarTowerIcon = assetUrl("images/RadarTowerIconWhite.svg");
 const advancedSAMIcon = assetUrl("images/AdvancedSAMIconWhite.svg");

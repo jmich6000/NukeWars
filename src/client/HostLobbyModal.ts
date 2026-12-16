@@ -24,6 +24,9 @@ import {
 import { html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ClientEnv } from "src/client/ClientEnv";
+import { generateID } from "@openfront/shared/SharedUtil";
+import { PeerHostedConnection } from "./p2p/PeerHostedConnection";
+import { MAX_PEER_HOSTED_CONNECTIONS } from "@openfront/shared/PeerHostedProtocol";
 import {
   calculateServerTimeOffset,
   getSecondsUntilServerTimestamp,
@@ -31,7 +34,7 @@ import {
   showToast,
   translateText,
 } from "../client/Utils";
-import { createLobby, getUserMe, queueLobby, setLobbyListed } from "./Api";
+import { getUserMe, queueLobby, setLobbyListed } from "./Api";
 import "./components/baseComponents/Modal";
 import { BaseModal } from "./components/BaseModal";
 import "./components/ConfirmDialog";
@@ -53,6 +56,7 @@ import { inviteFriendsButton } from "./components/ui/InviteFriendsButton";
 import { modalHeader } from "./components/ui/ModalHeader";
 import { fetchCosmetics, InsufficientCurrency } from "./Cosmetics";
 import { gamePortal } from "./GamePortal";
+import { ensureServerList } from "./ServerList";
 import { whenModalLoaded } from "./LazyModals";
 import {
   SendSetLobbyMapEvent,
@@ -233,6 +237,12 @@ export class HostLobbyModal extends BaseModal {
   private userSettings = new UserSettings();
 
   private leaveLobbyOnClose = true;
+  private peerHostedConnection: PeerHostedConnection | null = null;
+  @state() private peerHostedInviteToken = "";
+  @state() private peerHostedSignallingOrigin = "";
+  @state() private peerHostedReady = false;
+  @state() private creatingPeerHostedLobby = false;
+  @state() private peerHostedError = "";
   @state() private clanOverflowBlocked = false;
   @state() private currentClientID: string = "";
   private pendingPlayAttempt = false;
@@ -248,7 +258,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private renderSpectateToggle() {
-    if (!this.lobbyId) return html``;
+    if (!this.lobbyId || this.creatingPeerHostedLobby) return html``;
     const spectating = this.isSpectating;
     const playBlocked = this.clanOverflowBlocked;
     const cls = (on: boolean) =>
@@ -303,6 +313,10 @@ export class HostLobbyModal extends BaseModal {
     const lobby = event.lobby;
     if (!this.lobbyId || lobby.gameID !== this.lobbyId) {
       return;
+    }
+    if (this.peerHostedInviteToken) {
+      this.peerHostedReady = true;
+      this.creatingPeerHostedLobby = false;
     }
     if (this.gameModeLoadedFor !== this.lobbyId) {
       this.gameModeLoadedFor = this.lobbyId;
@@ -441,6 +455,9 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private async buildLobbyUrl(): Promise<string> {
+    if (this.peerHostedInviteToken) {
+      return `${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}?signal=${encodeURIComponent(this.peerHostedSignallingOrigin)}`;
+    }
     if (gamePortal.isOnGamePortal()) {
       const link = await gamePortal.createInviteLink(this.lobbyId);
       if (link !== null) {
@@ -498,7 +515,9 @@ export class HostLobbyModal extends BaseModal {
         >
           ${translateText("host_modal.title")}
         </span>
-        ${this.renderVisibilityToggle()}
+        ${this.peerHostedInviteToken || this.creatingPeerHostedLobby
+          ? nothing
+          : this.renderVisibilityToggle()}
       `,
       onBack: () => {
         this.leaveLobbyOnClose = true;
@@ -512,23 +531,38 @@ export class HostLobbyModal extends BaseModal {
         const presets = html`<lobby-preset-controls
           .presets=${this.lobbyPresets}
           .selectedName=${this.selectedPresetName}
-          ?disabled=${this.publiclyListed}
+          ?disabled=${this.publiclyListed || this.creatingPeerHostedLobby || Boolean(this.peerHostedInviteToken)}
           @preset-select=${this.handlePresetSelect}
           @preset-load=${this.handlePresetLoad}
           @preset-save=${this.handlePresetSave}
           @preset-delete=${this.handlePresetDelete}
         ></lobby-preset-controls>`;
-        const copy = html`<copy-button
-          .lobbyId=${this.lobbyId}
-          .lobbySuffix=${this.lobbyUrlSuffix}
-          include-lobby-query
-        ></copy-button>`;
+        const copy = this.peerHostedInviteToken
+          ? this.peerHostedReady
+            ? html`<copy-button
+              .copyText=${`${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}?signal=${encodeURIComponent(this.peerHostedSignallingOrigin)}`}
+              display-text="Invite link"
+            ></copy-button>`
+            : this.peerHostedError
+              ? html`<span
+                  class="text-xs text-red-400"
+                  title=${this.peerHostedError}
+                >Lobby connection failed</span>`
+              : html`<span class="text-xs text-white/50">Connecting lobby…</span>`
+          : html`<copy-button
+              .lobbyId=${this.lobbyId}
+              .lobbySuffix=${this.lobbyUrlSuffix}
+              include-lobby-query
+            ></copy-button>`;
         // Not until there is a lobby to invite anyone into. createLobby()
         // assigns lobbyId asynchronously and the modal renders before it
         // lands, so without this the button is live during that window with
         // no shadow lobby behind it — the invite would silently no-op. The
         // join modal gets this free from its own !currentLobbyId early return.
-        const invite = this.lobbyId ? inviteFriendsButton() : undefined;
+        const invite =
+          this.lobbyId && !this.peerHostedInviteToken
+            ? inviteFriendsButton()
+            : undefined;
         return html`<div class="flex flex-wrap items-center gap-2">
           ${presets}${copy}${invite}
         </div>`;
@@ -542,6 +576,7 @@ export class HostLobbyModal extends BaseModal {
   // one-way (the server rejects unlisting), so the Private segment goes away
   // once the lobby is listed.
   private renderVisibilityToggle() {
+    if (this.peerHostedInviteToken || this.creatingPeerHostedLobby) return nothing;
     const segment = (labelKey: string, isPublic: boolean) => html`
       <button
         class="px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all ${
@@ -653,6 +688,8 @@ export class HostLobbyModal extends BaseModal {
 
   private handleVisibilitySelect(isPublic: boolean) {
     if (
+      this.peerHostedInviteToken ||
+      this.creatingPeerHostedLobby ||
       this.listingRequestInFlight ||
       isPublic === this.publiclyListed ||
       !this.lobbyId
@@ -721,13 +758,13 @@ export class HostLobbyModal extends BaseModal {
         .checked=${this.playerLimit}
         .inputId=${"player-limit-value"}
         .inputMin=${2}
-        .inputMax=${1000}
+        .inputMax=${this.peerHostedInviteToken ? MAX_PEER_HOSTED_CONNECTIONS : 1000}
         .inputValue=${this.playerLimitValue}
         .inputAriaLabel=${translateText("host_modal.player_limit")}
         .inputPlaceholder=${translateText(
           "host_modal.player_limit_placeholder",
         )}
-        .defaultInputValue=${50}
+        .defaultInputValue=${this.peerHostedInviteToken ? MAX_PEER_HOSTED_CONNECTIONS : 50}
         .minValidOnEnable=${2}
         .onToggle=${this.handlePlayerLimitToggle}
         .onInput=${this.handlePlayerLimitValueChanges}
@@ -843,7 +880,7 @@ export class HostLobbyModal extends BaseModal {
       // A join whitelist and public listing are mutually exclusive (the
       // server rejects both combinations), so the control disappears while
       // the lobby is listed.
-      ...(this.publiclyListed
+      ...(this.publiclyListed || this.peerHostedInviteToken
         ? []
         : [
             html`<toggle-input-card
@@ -919,7 +956,8 @@ export class HostLobbyModal extends BaseModal {
           <game-config-settings
             class="block"
             ?hidden=${this.shownScenario() !== null}
-            .locked=${this.publiclyListed}
+            .locked=${this.publiclyListed ||
+              (this.creatingPeerHostedLobby && !this.peerHostedReady)}
             .sectionGapClass=${"space-y-10"}
             .settings=${{
               map: {
@@ -931,7 +969,10 @@ export class HostLobbyModal extends BaseModal {
                 randomMapDivider: true,
                 // Like the scenario, frozen once the lobby is listed.
                 customTab:
-                  this.scenarioAllowed && !this.publiclyListed
+                  this.scenarioAllowed &&
+                  !this.publiclyListed &&
+                  !this.peerHostedInviteToken &&
+                  !this.creatingPeerHostedLobby
                     ? html`<custom-map-list
                         .selected=${this.customMapPick}
                         @custom-map-pick=${this.handleCustomMapPick}
@@ -1074,7 +1115,7 @@ export class HostLobbyModal extends BaseModal {
             .teamCount=${this.teamCount}
             .nationCount=${this.shownScenario() === null ? this.nations : 0}
             .onKickPlayer=${
-              this.publiclyListed
+              this.publiclyListed || this.peerHostedInviteToken
                 ? undefined
                 : (clientID: string) => this.kickPlayer(clientID)
             }
@@ -1196,6 +1237,7 @@ export class HostLobbyModal extends BaseModal {
     this.clanOverflowBlocked = false;
     this.pendingPlayAttempt = false;
     this.currentClientID = "";
+    this.creatingPeerHostedLobby = false;
     this.browserPick = browserPickFrom(args);
     this.startLobbyUpdates();
     void getUserMe().then((userMe) => {
@@ -1227,48 +1269,80 @@ export class HostLobbyModal extends BaseModal {
       return;
     }
 
-    // The server mints the game id, so we don't know it until createLobby
-    // resolves. clientID is assigned by the server when we join the lobby.
-
-    // Pass auth token for creator identification (server extracts persistentID from it)
-    createLobby()
-      .then(async ({ lobby, creatorToken }) => {
-        this.lobbyId = lobby.gameID;
-        if (!isValidGameID(this.lobbyId)) {
-          throw new Error(`Invalid lobby ID format: ${this.lobbyId}`);
-        }
-        gamePortal.showInviteButton(this.lobbyId);
-
-        // Now that we have the id, build and copy the share link. If lobby
-        // creation fails, the catch below clears the clipboard.
-        const url = await this.constructUrl();
-        this.updateLobbyHistory(url);
-        await this.updateComplete;
-        void (this.querySelector("copy-button") as CopyButton)?.handleCopy();
-        return creatorToken;
-      })
-      .then((creatorToken) => {
-        this.dispatchEvent(
-          new CustomEvent("join-lobby", {
-            detail: {
-              gameID: this.lobbyId,
-              source: "host",
-              creatorToken,
-            } as JoinLobbyEvent,
-            bubbles: true,
-            composed: true,
-            cancelable: true,
-          }),
-        );
-      })
-      .catch(() => {
-        // Clear clipboard so the host doesn't accidentally share a dead link
-        void navigator.clipboard.writeText("").catch(() => {});
-      });
+    // New private lobbies use a browser-hosted room. Lock settings until the
+    // local host authority publishes its first lobby snapshot.
+    this.creatingPeerHostedLobby = true;
+    void this.createPeerHostedLobby();
     // BaseModal.firstUpdated() owns modalEl.onClose so the o-modal close path
     // (backdrop / close button) runs confirmBeforeClose(). Don't override it
     // here — doing so would bypass the leave-lobby confirmation.
     void this.loadNationCount();
+  }
+
+  private async createPeerHostedLobby(): Promise<void> {
+    const closeCountAtStart = this.closeCount;
+    let connection: PeerHostedConnection | null = null;
+    try {
+      // On the production site the page may be served from a static origin.
+      // Select a game server and use its master endpoint for signalling.
+      await ensureServerList();
+      if (closeCountAtStart !== this.closeCount || !this.isModalOpen) return;
+      this.peerHostedSignallingOrigin = ClientEnv.serverWsBase();
+      connection = new PeerHostedConnection({
+        signallingUrl: `${this.peerHostedSignallingOrigin}/p2p`,
+        callbacks: {
+          onError: (message) => {
+            this.peerHostedError = message;
+          },
+        },
+      });
+      this.peerHostedConnection = connection;
+      const room = await connection.createRoom("Host");
+      if (closeCountAtStart !== this.closeCount || !this.isModalOpen) {
+        connection.close();
+        return;
+      }
+      this.peerHostedInviteToken = room.inviteToken;
+      this.peerHostedReady = false;
+      this.lobbyId = generateID();
+      this.peerHostedError = "";
+      const url = await this.constructUrl();
+      this.updateLobbyHistory(url);
+      await this.updateComplete;
+      this.dispatchEvent(
+        new CustomEvent("join-lobby", {
+          detail: {
+            gameID: this.lobbyId,
+            source: "host",
+            peerHosted: {
+              role: "host",
+              connection,
+            },
+          } as JoinLobbyEvent,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        }),
+      );
+    } catch (error) {
+      connection?.close();
+      if (
+        closeCountAtStart !== this.closeCount ||
+        !this.isModalOpen
+      ) {
+        return;
+      }
+      if (this.peerHostedConnection === connection) {
+        this.peerHostedConnection = null;
+      }
+      this.creatingPeerHostedLobby = false;
+      this.peerHostedError =
+        error instanceof Error
+          ? error.message
+          : "Could not create a friends lobby.";
+      console.error("Failed to create peer-hosted lobby:", error);
+      showToast(this.peerHostedError, "red", 5000);
+    }
   }
 
   // Bind the host view to a lobby the server already created (the successor of a
@@ -1335,8 +1409,15 @@ export class HostLobbyModal extends BaseModal {
     this.closeCount++;
     this.browserPick = null;
     this.stopLobbyUpdates();
-    if (this.leaveLobbyOnClose) {
+    const leavePeerHostedBeforeStart =
+      Boolean(this.peerHostedInviteToken) && this.lobbyStartAt !== null;
+    if (this.leaveLobbyOnClose || leavePeerHostedBeforeStart) {
       this.leaveLobby();
+      // A pending room or a lobby closed during its countdown still belongs
+      // to this modal. Once prestart has begun, the countdown is cleared and
+      // Transport owns the connection for the whole match.
+      this.peerHostedConnection?.close();
+      this.peerHostedConnection = null;
       this.updateHistory("/"); // Reset URL to base
     }
     gamePortal.hideInviteButton();
@@ -1381,6 +1462,11 @@ export class HostLobbyModal extends BaseModal {
     this.useRandomMap = false;
     this.disabledUnits = [];
     this.lobbyId = "";
+    this.peerHostedInviteToken = "";
+    this.peerHostedSignallingOrigin = "";
+    this.peerHostedReady = false;
+    this.creatingPeerHostedLobby = false;
+    this.peerHostedError = "";
     this.clients = [];
     this.myFriends = [];
     this.clanOverflowBlocked = false;
@@ -1495,6 +1581,7 @@ export class HostLobbyModal extends BaseModal {
    * custom map list, a scenario into the panel, each showing how it goes.
    */
   private handleBrowserPick = (e: CustomEvent<BrowserPick>) => {
+    if (this.peerHostedInviteToken) return;
     // The lobby got listed while the browser was open: its map and
     // scenario are frozen.
     if (!this.scenarioAllowed || this.publiclyListed) return;
@@ -1548,6 +1635,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private renderCustomMap() {
+    if (this.peerHostedInviteToken) return nothing;
     const customMap = this.shownCustomMap();
     if (customMap === null) return nothing;
     return html`<lobby-scenario-card
@@ -1569,6 +1657,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private renderScenario() {
+    if (this.peerHostedInviteToken) return nothing;
     const scenario = this.shownScenario();
     if (scenario !== null) {
       return html`<lobby-scenario-card
@@ -2099,7 +2188,14 @@ export class HostLobbyModal extends BaseModal {
     value: number | string | undefined,
   ) => {
     this.playerLimit = checked;
-    this.playerLimitValue = toOptionalNumber(value);
+    const requestedLimit = toOptionalNumber(value);
+    this.playerLimitValue =
+      requestedLimit === undefined
+        ? undefined
+        : Math.min(
+            requestedLimit,
+            this.peerHostedInviteToken ? MAX_PEER_HOSTED_CONNECTIONS : 1000,
+          );
     this.markPlayerLimitSettled();
     void this.putGameConfig();
   };
@@ -2110,7 +2206,10 @@ export class HostLobbyModal extends BaseModal {
 
   private handlePlayerLimitValueChanges = (e: Event) => {
     const input = e.target as HTMLInputElement;
-    const value = parseBoundedIntegerFromInput(input, { min: 2, max: 1000 });
+    const value = parseBoundedIntegerFromInput(input, {
+      min: 2,
+      max: this.peerHostedInviteToken ? MAX_PEER_HOSTED_CONNECTIONS : 1000,
+    });
     if (value === undefined) {
       return;
     }
@@ -2188,6 +2287,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private handleWhitelistToggle = (checked: boolean) => {
+    if (this.peerHostedInviteToken) return;
     this.whitelistEnabled = checked;
     void this.putGameConfig();
   };
@@ -2198,6 +2298,7 @@ export class HostLobbyModal extends BaseModal {
     checked: boolean,
     options?: ListLobbyOptions,
   ) {
+    if (this.peerHostedInviteToken || this.creatingPeerHostedLobby) return;
     this.listingRequestInFlight = true;
     const wasListed = this.publiclyListed;
     this.publiclyListed = checked;
@@ -2241,6 +2342,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private handleAllowedPublicIdsChange = (e: Event) => {
+    if (this.peerHostedInviteToken) return;
     this.allowedPublicIds = (e.target as HTMLInputElement).value;
     void this.putGameConfig();
   };
@@ -2350,7 +2452,10 @@ export class HostLobbyModal extends BaseModal {
       this.markPlayerLimitSettled();
     }
     if (config.playerLimitValue !== undefined) {
-      this.playerLimitValue = config.playerLimitValue;
+      this.playerLimitValue = Math.min(
+        config.playerLimitValue,
+        this.peerHostedInviteToken ? MAX_PEER_HOSTED_CONNECTIONS : 1000,
+      );
     }
     if (config.startDelayValue !== undefined) {
       this.startDelayValue = config.startDelayValue;
@@ -2363,11 +2468,18 @@ export class HostLobbyModal extends BaseModal {
       this.disableClanTagsLoadedFor = this.lobbyId || null;
       this.gameModeLoadedFor = this.lobbyId || null;
     }
-    if (config.whitelistEnabled !== undefined) {
-      this.whitelistEnabled = config.whitelistEnabled;
-    }
-    if (config.allowedPublicIds !== undefined) {
-      this.allowedPublicIds = config.allowedPublicIds;
+    if (this.peerHostedInviteToken) {
+      // Friends rooms do not collect or verify account IDs, so presets cannot
+      // enable a whitelist that the host authority could not enforce.
+      this.whitelistEnabled = false;
+      this.allowedPublicIds = "";
+    } else {
+      if (config.whitelistEnabled !== undefined) {
+        this.whitelistEnabled = config.whitelistEnabled;
+      }
+      if (config.allowedPublicIds !== undefined) {
+        this.allowedPublicIds = config.allowedPublicIds;
+      }
     }
     if (config.hostCheatsEnabled !== undefined) {
       this.hostCheatsEnabled = config.hostCheatsEnabled;
@@ -2408,7 +2520,7 @@ export class HostLobbyModal extends BaseModal {
   };
 
   private handlePresetLoad = async (e: CustomEvent<string>) => {
-    if (this.publiclyListed) return;
+    if (this.publiclyListed || this.creatingPeerHostedLobby) return;
     const name = e.detail;
     const preset = this.lobbyPresets.find(
       (p) => p.name.toLowerCase() === name.toLowerCase(),
@@ -2420,6 +2532,7 @@ export class HostLobbyModal extends BaseModal {
   };
 
   private handlePresetSave = (e: CustomEvent<string>) => {
+    if (this.creatingPeerHostedLobby) return;
     // As in the Solo modal: a preset names a stock map.
     if (this.shownCustomMap() !== null) {
       showToast(translateText("lobby_config.preset.no_custom_map"), "red");
@@ -2543,9 +2656,12 @@ export class HostLobbyModal extends BaseModal {
                 ? this.disableClanTags
                 : false,
             nameReveals: this.nameReveals,
-            allowedPublicIds: this.whitelistEnabled
-              ? (this.parseAllowedPublicIds() ?? [])
-              : [],
+            // Account-ID allowlists cannot be enforced in a credential-free
+            // peer handshake. Never carry them into a friends lobby.
+            allowedPublicIds:
+              !this.peerHostedInviteToken && this.whitelistEnabled
+                ? (this.parseAllowedPublicIds() ?? [])
+                : [],
             waterNukes: this.waterNukes ? true : null,
             hostCheats: this.hostCheatsEnabled
               ? {
@@ -2578,13 +2694,15 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private async toggleGameStartTimer() {
+    const cancelingCountdown = this.lobbyStartAt !== null;
     await this.putGameConfig();
     console.log(
       `Starting private game with map: ${GameMapType[this.selectedMap as keyof typeof GameMapType]} ${this.useRandomMap ? " (Randomly selected)" : ""}`,
     );
 
-    // If the modal closes as part of starting the game, do not leave the lobby
-    this.leaveLobbyOnClose = false;
+    // Keep the room alive when the game actually enters prestart; a Cancel
+    // action leaves the host in charge of the lobby as before.
+    this.leaveLobbyOnClose = cancelingCountdown;
 
     this.dispatchEvent(
       new CustomEvent("toggle_game_start_timer", {

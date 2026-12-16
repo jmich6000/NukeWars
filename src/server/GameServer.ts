@@ -24,6 +24,7 @@ import {
 import { adjustForTeams } from "@openfront/engine-lib/game/TeamAssignment";
 import { isAdminRole } from "@openfront/shared/ApiSchemas";
 import { CloseCode, CloseReason } from "@openfront/shared/CloseCodes";
+import { sanitizeConfigForWire } from "@openfront/shared/SanitizeConfig";
 import { GameEnv } from "@openfront/shared/configuration/Env";
 import {
   createPartialGameRecord,
@@ -137,22 +138,6 @@ export function hashPersistentID(persistentID: string): string {
 // config that leaves the server — the client start message + game
 // record, and the unauthenticated gameInfo route — in one place, so a new
 // export site can't forget.
-function configWithoutPool(config: GameConfig): GameConfig {
-  const copy = { ...config };
-  delete copy.pool;
-  return copy;
-}
-
-// Sibling lobby IDs and account publicId lists are server-internal secrets.
-// Strip them from every config that leaves the server to clients or public
-// routes (the start message, archived game record, lobby broadcast, and /api/game/:id).
-function sanitizeConfigForWire(config: GameConfig): GameConfig {
-  const copy = configWithoutPool(config);
-  delete copy.allowedPublicIds;
-  delete copy.nameRevealPublicIds;
-  return copy;
-}
-
 const KICK_REASON_DUPLICATE_SESSION = "kick_reason.duplicate_session";
 const KICK_REASON_LOBBY_CREATOR = "kick_reason.lobby_creator";
 const KICK_REASON_ADMIN = "kick_reason.admin";

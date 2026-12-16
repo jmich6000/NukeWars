@@ -66,8 +66,10 @@ export class DefensePostExecution implements Execution {
           UnitType.Drone,
           ({ unit }) =>
             unit.isActive() &&
-            unit.owner() !== this.post.owner() &&
-            !this.post.owner().isFriendly(unit.owner()),
+            this.mg.player(unit.owner().id()).id() !== this.post.owner().id() &&
+            !this.post.owner().isFriendly(
+              this.mg.player(unit.owner().id()),
+            ),
         );
         const target = targets.sort((a, b) => a.distSquared - b.distSquared)[0]?.unit;
         if (target !== undefined) {
