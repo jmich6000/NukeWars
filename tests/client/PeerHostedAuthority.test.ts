@@ -142,7 +142,7 @@ describe("PeerHostedAuthority", () => {
     expect(friendAsSeenBySelf.username).toBe("OriginalFriend");
     expect(friendAsSeenBySelf.clanTag).toBe("FRND");
 
-    const hostFrame = localMessages[0] as unknown as {
+    const hostFrame = localMessages.at(-1)! as unknown as {
       type: string;
       lobby: { clients: Array<{ clientID: string; username: string }> };
     };
