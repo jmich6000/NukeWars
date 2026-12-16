@@ -550,7 +550,12 @@ export class PeerHostedConnection {
     };
     channel.onmessage = (event) => {
       try {
-        const message = JSON.parse(String(event.data));
+        const raw = String(event.data);
+        if (raw.length > 300_000) {
+          this.callbacks.onError?.("A peer sent a message that was too large.");
+          return;
+        }
+        const message = JSON.parse(raw);
         if (this.dataListeners.size === 0 && !this.callbacks.onData) {
           if (
             this.pendingDataMessages.length >=
