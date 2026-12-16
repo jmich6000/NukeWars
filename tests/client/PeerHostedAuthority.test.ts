@@ -120,7 +120,7 @@ describe("PeerHostedAuthority", () => {
     authority.dispose();
   });
 
-  test("locks admission when Play is pressed and sends an error to late joiners", () => {
+  test("locks admission when Play is pressed and sends an error to late joiners", async () => {
     vi.useFakeTimers();
     const peer = makeConnection();
     const authority = new PeerHostedAuthority({
