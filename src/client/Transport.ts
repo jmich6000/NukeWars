@@ -563,6 +563,7 @@ export class Transport {
         gameID: this.lobbyConfig.gameID,
         hostName: this.lobbyConfig.playerName,
         hostClanTag: this.lobbyConfig.playerClanTag,
+        hostAnonymize: this.lobbyConfig.anonymize,
         turnIntervalMs: ClientEnv.turnIntervalMs(),
         onLocalMessage: (message) => this.onmessage?.(message),
       });
@@ -1071,6 +1072,7 @@ export class Transport {
           version: P2P_PROTOCOL_VERSION,
           username: this.lobbyConfig.playerName,
           clanTag: this.lobbyConfig.playerClanTag,
+          anonymize: this.lobbyConfig.anonymize,
           spectator: this.lobbyConfig.spectator,
         });
       }
