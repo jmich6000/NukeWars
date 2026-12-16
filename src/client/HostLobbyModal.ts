@@ -1097,7 +1097,7 @@ export class HostLobbyModal extends BaseModal {
             .teamCount=${this.teamCount}
             .nationCount=${this.shownScenario() === null ? this.nations : 0}
             .onKickPlayer=${
-              this.publiclyListed
+              this.publiclyListed || this.peerHostedInviteToken
                 ? undefined
                 : (clientID: string) => this.kickPlayer(clientID)
             }
@@ -1113,7 +1113,7 @@ export class HostLobbyModal extends BaseModal {
                 : undefined
             }
             .onToggleNameReveal=${
-              this.publiclyListed
+              this.publiclyListed || this.peerHostedInviteToken
                 ? undefined
                 : (clientID: string) => this.toggleNameReveal(clientID)
             }
