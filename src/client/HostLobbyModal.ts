@@ -866,7 +866,7 @@ export class HostLobbyModal extends BaseModal {
       // A join whitelist and public listing are mutually exclusive (the
       // server rejects both combinations), so the control disappears while
       // the lobby is listed.
-      ...(this.publiclyListed
+      ...(this.publiclyListed || this.peerHostedInviteToken
         ? []
         : [
             html`<toggle-input-card
