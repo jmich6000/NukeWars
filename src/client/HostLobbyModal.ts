@@ -530,7 +530,7 @@ export class HostLobbyModal extends BaseModal {
         const presets = html`<lobby-preset-controls
           .presets=${this.lobbyPresets}
           .selectedName=${this.selectedPresetName}
-          ?disabled=${this.publiclyListed || this.creatingPeerHostedLobby}
+          ?disabled=${this.publiclyListed || this.creatingPeerHostedLobby || Boolean(this.peerHostedInviteToken)}
           @preset-select=${this.handlePresetSelect}
           @preset-load=${this.handlePresetLoad}
           @preset-save=${this.handlePresetSave}
@@ -2276,6 +2276,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private handleWhitelistToggle = (checked: boolean) => {
+    if (this.peerHostedInviteToken) return;
     this.whitelistEnabled = checked;
     void this.putGameConfig();
   };
@@ -2330,6 +2331,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private handleAllowedPublicIdsChange = (e: Event) => {
+    if (this.peerHostedInviteToken) return;
     this.allowedPublicIds = (e.target as HTMLInputElement).value;
     void this.putGameConfig();
   };
@@ -2452,11 +2454,18 @@ export class HostLobbyModal extends BaseModal {
       this.disableClanTagsLoadedFor = this.lobbyId || null;
       this.gameModeLoadedFor = this.lobbyId || null;
     }
-    if (config.whitelistEnabled !== undefined) {
-      this.whitelistEnabled = config.whitelistEnabled;
-    }
-    if (config.allowedPublicIds !== undefined) {
-      this.allowedPublicIds = config.allowedPublicIds;
+    if (this.peerHostedInviteToken) {
+      // Friends rooms do not collect or verify account IDs, so presets cannot
+      // enable a whitelist that the host authority could not enforce.
+      this.whitelistEnabled = false;
+      this.allowedPublicIds = "";
+    } else {
+      if (config.whitelistEnabled !== undefined) {
+        this.whitelistEnabled = config.whitelistEnabled;
+      }
+      if (config.allowedPublicIds !== undefined) {
+        this.allowedPublicIds = config.allowedPublicIds;
+      }
     }
     if (config.hostCheatsEnabled !== undefined) {
       this.hostCheatsEnabled = config.hostCheatsEnabled;
@@ -2633,9 +2642,12 @@ export class HostLobbyModal extends BaseModal {
                 ? this.disableClanTags
                 : false,
             nameReveals: this.nameReveals,
-            allowedPublicIds: this.whitelistEnabled
-              ? (this.parseAllowedPublicIds() ?? [])
-              : [],
+            // Account-ID allowlists cannot be enforced in a credential-free
+            // peer handshake. Never carry them into a friends lobby.
+            allowedPublicIds:
+              !this.peerHostedInviteToken && this.whitelistEnabled
+                ? (this.parseAllowedPublicIds() ?? [])
+                : [],
             waterNukes: this.waterNukes ? true : null,
             hostCheats: this.hostCheatsEnabled
               ? {
