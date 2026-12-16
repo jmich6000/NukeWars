@@ -1399,11 +1399,13 @@ export class HostLobbyModal extends BaseModal {
     this.closeCount++;
     this.browserPick = null;
     this.stopLobbyUpdates();
-    if (this.leaveLobbyOnClose) {
+    const leavePeerHostedBeforeStart =
+      Boolean(this.peerHostedInviteToken) && this.lobbyStartAt !== null;
+    if (this.leaveLobbyOnClose || leavePeerHostedBeforeStart) {
       this.leaveLobby();
-      // A pending room that never made it into Transport still belongs to
-      // this modal. Once started, leaveLobbyOnClose is disarmed and Transport
-      // owns the connection for the whole match.
+      // A pending room or a lobby closed during its countdown still belongs
+      // to this modal. Once prestart has begun, the countdown is cleared and
+      // Transport owns the connection for the whole match.
       this.peerHostedConnection?.close();
       this.peerHostedConnection = null;
       this.updateHistory("/"); // Reset URL to base
@@ -2656,13 +2658,15 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private async toggleGameStartTimer() {
+    const cancelingCountdown = this.lobbyStartAt !== null;
     await this.putGameConfig();
     console.log(
       `Starting private game with map: ${GameMapType[this.selectedMap as keyof typeof GameMapType]} ${this.useRandomMap ? " (Randomly selected)" : ""}`,
     );
 
-    // If the modal closes as part of starting the game, do not leave the lobby
-    this.leaveLobbyOnClose = false;
+    // Keep the room alive when the game actually enters prestart; a Cancel
+    // action leaves the host in charge of the lobby as before.
+    this.leaveLobbyOnClose = cancelingCountdown;
 
     this.dispatchEvent(
       new CustomEvent("toggle_game_start_timer", {
