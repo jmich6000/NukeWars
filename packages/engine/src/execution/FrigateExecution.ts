@@ -50,9 +50,14 @@ export class FrigateExecution implements Execution {
       UnitType.Submarine,
       ({ unit }) =>
         unit.isActive() &&
-        unit.owner() !== this.frigate!.owner() &&
-        !this.frigate!.owner().isFriendly(unit.owner()) &&
-        this.frigate!.owner().canAttackPlayer(unit.owner(), true),
+        this.mg.player(unit.owner().id()).id() !== this.frigate!.owner().id() &&
+        !this.frigate!.owner().isFriendly(
+          this.mg.player(unit.owner().id()),
+        ) &&
+        this.frigate!.owner().canAttackPlayer(
+          this.mg.player(unit.owner().id()),
+          true,
+        ),
     );
     const target = targets.sort((a, b) => a.distSquared - b.distSquared)[0]?.unit;
     if (target === undefined) return;
