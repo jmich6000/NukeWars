@@ -292,6 +292,7 @@ export class Transport {
   private peerHostedUnsubscribeData: (() => void) | null = null;
   private peerHostedUnsubscribeError: (() => void) | null = null;
   private peerHostedUnsubscribeDisconnect: (() => void) | null = null;
+  private peerHostedUnsubscribeState: (() => void) | null = null;
 
   private buffer: ClientMessage[] = [];
 
@@ -533,6 +534,8 @@ export class Transport {
     this.peerHostedUnsubscribeError = null;
     this.peerHostedUnsubscribeDisconnect?.();
     this.peerHostedUnsubscribeDisconnect = null;
+    this.peerHostedUnsubscribeState?.();
+    this.peerHostedUnsubscribeState = null;
     this.peerHostedConnection?.close();
     this.peerHostedConnection = null;
     this.peerHostedHostPeerId = null;
@@ -598,6 +601,19 @@ export class Transport {
           );
         }
       });
+    this.peerHostedUnsubscribeState = connection.subscribeConnectionState(
+      (peerId, state) => {
+        if (
+          peerId === this.peerHostedHostPeerId &&
+          (state === "failed" || state === "closed")
+        ) {
+          this.failPeerHostedSession(
+            "peer_connection_failed",
+            "The direct connection to the host was lost. Rejoin using the invite link.",
+          );
+        }
+      },
+    );
 
     const room = await connection.joinRoom(inviteToken, this.lobbyConfig.playerName);
     const host = room.peers.find((peer) => peer.role === "host");
@@ -643,6 +659,7 @@ export class Transport {
   private failPeerHostedSession(error: string, message: string): void {
     if (this.connectionRefused) return;
     this.connectionRefused = true;
+    this.disposePeerHostedSession();
     this.onmessage?.({ type: "error", error, message });
   }
 
