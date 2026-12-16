@@ -506,14 +506,22 @@ export class PeerHostedAuthority {
     this.broadcastServerMessage({ type: "turn", turn });
   }
 
+  private canSeeRealBeyondTeam(
+    viewer: PeerHostedPlayer,
+    target: PeerHostedPlayer,
+  ): boolean {
+    return (
+      !this.gameConfig.anonymizeNames ||
+      viewer.clientID === target.clientID ||
+      this.gameConfig.nameReveals?.includes(viewer.clientID) === true
+    );
+  }
+
   private canSeeRealName(
     viewer: PeerHostedPlayer,
     target: PeerHostedPlayer,
   ): boolean {
-    if (!this.gameConfig.anonymizeNames || viewer.clientID === target.clientID) {
-      return true;
-    }
-    if (this.gameConfig.nameReveals?.includes(viewer.clientID)) return true;
+    if (this.canSeeRealBeyondTeam(viewer, target)) return true;
     // Teammates need to recognise one another. Only reveal when the host has
     // explicitly assigned both seats to the same team; do not infer teams from
     // clan tags, which would leak team choices before Play.
@@ -524,31 +532,57 @@ export class PeerHostedAuthority {
     );
   }
 
-  private canSeeClanTag(
-    viewer: PeerHostedPlayer,
-    target: PeerHostedPlayer,
-  ): boolean {
-    if (this.gameConfig.disableClanTags) return false;
+  private hasPersonalClanTagPrivacy(target: PeerHostedPlayer): boolean {
     const personalPrivacy = parseClientAnonymize(target.anonymize);
-    if (
+    return (
       personalPrivacy.anonymized &&
       (this.gameConfig.gameMode === GameMode.FFA ||
         personalPrivacy.hideClanTagInTeams)
-    ) {
-      return false;
-    }
-    if (!this.gameConfig.anonymizeNames) return true;
-    // Same-team identity reveal is intentionally narrower than a full reveal.
+    );
+  }
+
+  // Lobby info follows NameVisibility.lobbyClients(): a full identity reveal
+  // may include a clan tag before teams are resolved. Teammate-only visibility
+  // never includes clan tags.
+  private displayLobbyClanTagFor(
+    viewer: PeerHostedPlayer,
+    target: PeerHostedPlayer,
+  ): string | null {
     if (
-      viewer.teamIndex !== undefined &&
-      target.teamIndex !== undefined &&
-      viewer.teamIndex === target.teamIndex &&
-      viewer.clientID !== target.clientID &&
-      !this.gameConfig.nameReveals?.includes(viewer.clientID)
+      this.gameConfig.disableClanTags ||
+      this.hasPersonalClanTagPrivacy(target) ||
+      !this.canSeeRealName(viewer, target)
     ) {
-      return false;
+      return null;
     }
-    return this.canSeeRealName(viewer, target);
+    const teammateOnly =
+      this.gameConfig.anonymizeNames === true &&
+      !this.canSeeRealBeyondTeam(viewer, target);
+    return teammateOnly ? null : target.clanTag;
+  }
+
+  // Start info follows NameVisibility.startInfoFor(): under global name
+  // anonymisation, clan tags appear only for full identity reveals when the
+  // game mode has a stable team identity. The engine's replay helper would
+  // blank every clan tag again, so validate the per-viewer payload directly.
+  private displayStartClanTagFor(
+    viewer: PeerHostedPlayer,
+    target: PeerHostedPlayer,
+  ): string | null {
+    if (
+      this.gameConfig.disableClanTags ||
+      this.hasPersonalClanTagPrivacy(target)
+    ) {
+      return null;
+    }
+    if (!this.gameConfig.anonymizeNames) return target.clanTag;
+    const canRevealClanTag =
+      this.gameConfig.gameMode === GameMode.FFA ||
+      this.gameConfig.playerTeams === HumansVsNations ||
+      target.teamIndex !== undefined;
+    return this.canSeeRealBeyondTeam(viewer, target) && canRevealClanTag
+      ? target.clanTag
+      : null;
   }
 
   private displayNameFor(
@@ -573,7 +607,7 @@ export class PeerHostedAuthority {
       clients: [...this.players.values()].map((target) => ({
         clientID: target.clientID,
         username: this.displayNameFor(viewer, target),
-        clanTag: this.displayClanTagFor(viewer, target),
+        clanTag: this.displayLobbyClanTagFor(viewer, target),
         ...(target.teamIndex !== undefined
           ? { teamIndex: target.teamIndex }
           : {}),
@@ -656,13 +690,13 @@ export class PeerHostedAuthority {
         .map((player) => ({
           clientID: player.clientID,
           username: this.displayNameFor(viewer, player),
-          clanTag: this.displayClanTagFor(viewer, player),
+          clanTag: this.displayStartClanTagFor(viewer, player),
           ...(player.teamIndex !== undefined
             ? { teamIndex: player.teamIndex }
             : {}),
           ...(player.isLobbyCreator ? { isLobbyCreator: true } : {}),
         })),
     };
-    return toWireGameStartInfo(info);
+    return WireGameStartInfoSchema.parse(info);
   }
 }
