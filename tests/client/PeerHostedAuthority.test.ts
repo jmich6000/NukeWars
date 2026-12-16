@@ -80,7 +80,7 @@ describe("PeerHostedAuthority", () => {
     expect(authority.getPlayers()).toHaveLength(2);
     const guest = authority.getPlayers().find((player) => player.peerId !== null);
     expect(guest?.clientID).toMatch(/^[A-Za-z0-9]{8,10}$/);
-    expect(localMessages.at(-1)).toMatchObject({
+    expect(localMessages.slice(-1)[0]).toMatchObject({
       type: "lobby_info",
       lobby: {
         clients: [
@@ -89,7 +89,7 @@ describe("PeerHostedAuthority", () => {
         ],
       },
     });
-    expect(peer.sent.at(-1)).toMatchObject({
+    expect(peer.sent.slice(-1)[0]).toMatchObject({
       peerId: "peer-guest-1",
       message: {
         type: "lobby",
@@ -153,7 +153,7 @@ describe("PeerHostedAuthority", () => {
       (entry) =>
         entry.peerId === "peer-guest-1" &&
         (entry.message as { type?: string }).type === "lobby",
-    ).at(-1)!.message as {
+    ).slice(-1)[0]!.message as {
       lobby: { clients: Array<{ clientID: string; username: string; clanTag: string | null }> };
     };
     const hostAsSeenByFriend = guestFrame.lobby.clients.find(
@@ -167,7 +167,7 @@ describe("PeerHostedAuthority", () => {
     expect(friendAsSeenBySelf.username).toBe("OriginalFriend");
     expect(friendAsSeenBySelf.clanTag).toBe("FRND");
 
-    const hostFrame = localMessages.at(-1)! as unknown as {
+    const hostFrame = localMessages.slice(-1)[0]! as unknown as {
       type: string;
       lobby: { clients: Array<{ clientID: string; username: string }> };
     };
@@ -267,7 +267,7 @@ describe("PeerHostedAuthority", () => {
     peer.receive("late-peer", peerMessage("hello", "Late friend"));
 
     expect(authority.getPlayers()).toHaveLength(1);
-    expect(peer.sent.at(-1)).toMatchObject({
+    expect(peer.sent.slice(-1)[0]).toMatchObject({
       peerId: "late-peer",
       message: {
         type: "server_message",
@@ -299,7 +299,7 @@ describe("PeerHostedAuthority", () => {
     authority.receiveLocalIntent({
       type: "toggle_game_start_timer",
     } as Intent);
-    expect(localMessages.at(-1)).toMatchObject({
+    expect(localMessages.slice(-1)[0]).toMatchObject({
       type: "lobby_info",
       lobby: { startsAt: now + 5_000 },
     });
@@ -313,7 +313,7 @@ describe("PeerHostedAuthority", () => {
     authority.receiveLocalIntent({
       type: "toggle_game_start_timer",
     } as Intent);
-    expect(localMessages.at(-1)).toMatchObject({
+    expect(localMessages.slice(-1)[0]).toMatchObject({
       type: "lobby_info",
       lobby: { startsAt: undefined },
     });
@@ -378,7 +378,7 @@ describe("PeerHostedAuthority", () => {
 
     const hostTurn = localMessages.filter(
       (message) => message.type === "turn",
-    ).at(-1);
+    ).slice(-1)[0];
     const guestTurns = peer.sent.filter(
       (entry) =>
         (entry.message as { type?: string }).type === "server_message" &&
@@ -391,7 +391,7 @@ describe("PeerHostedAuthority", () => {
         intents: [{ type: "spawn", tile: 42, clientID: guestClientId }],
       },
     });
-    expect(guestTurns.at(-1)?.message).toMatchObject({
+    expect(guestTurns.slice(-1)[0]?.message).toMatchObject({
       message: {
         turn: {
           turnNumber: 0,
