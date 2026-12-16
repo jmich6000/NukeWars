@@ -237,6 +237,7 @@ export class HostLobbyModal extends BaseModal {
   private leaveLobbyOnClose = true;
   private peerHostedConnection: PeerHostedConnection | null = null;
   @state() private peerHostedInviteToken = "";
+  @state() private peerHostedReady = false;
   @state() private peerHostedError = "";
   @state() private clanOverflowBlocked = false;
   @state() private currentClientID: string = "";
@@ -309,6 +310,7 @@ export class HostLobbyModal extends BaseModal {
     if (!this.lobbyId || lobby.gameID !== this.lobbyId) {
       return;
     }
+    if (this.peerHostedInviteToken) this.peerHostedReady = true;
     if (this.gameModeLoadedFor !== this.lobbyId) {
       this.gameModeLoadedFor = this.lobbyId;
       if (lobby.gameConfig?.gameMode !== undefined) {
@@ -527,10 +529,12 @@ export class HostLobbyModal extends BaseModal {
           @preset-delete=${this.handlePresetDelete}
         ></lobby-preset-controls>`;
         const copy = this.peerHostedInviteToken
-          ? html`<copy-button
+          ? this.peerHostedReady
+            ? html`<copy-button
               .copyText=${`${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}`}
               display-text="Invite link"
             ></copy-button>`
+            : html`<span class="text-xs text-white/50">Connecting lobby…</span>`
           : html`<copy-button
               .lobbyId=${this.lobbyId}
               .lobbySuffix=${this.lobbyUrlSuffix}
@@ -1266,6 +1270,7 @@ export class HostLobbyModal extends BaseModal {
     try {
       const room = await connection.createRoom("Host");
       this.peerHostedInviteToken = room.inviteToken;
+      this.peerHostedReady = false;
       this.lobbyId = generateID();
       this.peerHostedError = "";
       const url = await this.constructUrl();
@@ -1418,6 +1423,7 @@ export class HostLobbyModal extends BaseModal {
     this.disabledUnits = [];
     this.lobbyId = "";
     this.peerHostedInviteToken = "";
+    this.peerHostedReady = false;
     this.peerHostedError = "";
     this.clients = [];
     this.myFriends = [];
@@ -1533,6 +1539,7 @@ export class HostLobbyModal extends BaseModal {
    * custom map list, a scenario into the panel, each showing how it goes.
    */
   private handleBrowserPick = (e: CustomEvent<BrowserPick>) => {
+    if (this.peerHostedInviteToken) return;
     // The lobby got listed while the browser was open: its map and
     // scenario are frozen.
     if (!this.scenarioAllowed || this.publiclyListed) return;
@@ -1586,6 +1593,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private renderCustomMap() {
+    if (this.peerHostedInviteToken) return nothing;
     const customMap = this.shownCustomMap();
     if (customMap === null) return nothing;
     return html`<lobby-scenario-card
@@ -1607,6 +1615,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private renderScenario() {
+    if (this.peerHostedInviteToken) return nothing;
     const scenario = this.shownScenario();
     if (scenario !== null) {
       return html`<lobby-scenario-card
