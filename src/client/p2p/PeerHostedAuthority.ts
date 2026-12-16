@@ -2,6 +2,9 @@ import {
   GameConfigPatchSchema,
   GameConfigSchema,
 } from "@openfront/engine-api/Schemas";
+import { GameMode, HumansVsNations } from "@openfront/engine-api/game/GameTypes";
+import { applyGameConfigPatch } from "@openfront/shared/ConfigPatch";
+import { teamCountForConfig } from "../../server/LobbyTeams";
 import type {
   ClientID,
   GameConfig,
@@ -16,7 +19,6 @@ import {
   Difficulty,
   GameMapSize,
   GameMapType,
-  GameMode,
   GameType,
 } from "@openfront/engine-api/game/GameTypes";
 import type {
@@ -130,17 +132,16 @@ export class PeerHostedAuthority {
   }
 
   updateGameConfig(patch: GameConfigPatch): void {
-    if (this.started) {
+    if (this.started || this.startTimer !== null) {
       throw new Error("Game settings cannot change after the match starts.");
     }
     const parsed = GameConfigPatchSchema.safeParse(patch);
     if (!parsed.success) {
       throw new Error("The game settings update was invalid.");
     }
-    this.gameConfig = GameConfigSchema.parse({
-      ...this.gameConfig,
-      ...parsed.data,
-    });
+    const nextConfig = { ...this.gameConfig };
+    applyGameConfigPatch(nextConfig, parsed.data);
+    this.gameConfig = GameConfigSchema.parse(nextConfig);
     this.publishLobby();
   }
 
@@ -196,7 +197,7 @@ export class PeerHostedAuthority {
   }
 
   receiveLocalIntent(intent: Intent): void {
-    if (!this.started) {
+    if (!this.started && this.startTimer === null) {
       if (intent.type === "update_game_config") {
         this.updateGameConfig(intent.config);
       } else if (intent.type === "set_lobby_team") {
@@ -226,7 +227,7 @@ export class PeerHostedAuthority {
   }
 
   setLocalSpectating(spectator: boolean): void {
-    if (this.started) return;
+    if (this.started || this.startTimer !== null) return;
     const host = this.players.get(this.hostClientID);
     if (!host) return;
     host.spectator = spectator;
@@ -256,7 +257,19 @@ export class PeerHostedAuthority {
     const message = parsed.data;
 
     if (message.type === "hello") {
-      if (this.started || this.peerToClient.has(peerId)) return;
+      if (this.peerToClient.has(peerId)) return;
+      if (this.started || this.startTimer !== null) {
+        this.sendPeerMessage(peerId, {
+          type: "server_message",
+          version: 1,
+          message: {
+            type: "error",
+            error: "game-started",
+            message: "This lobby has already started.",
+          },
+        });
+        return;
+      }
       const clientID = generateID();
       const playerCap = this.gameConfig.maxPlayers;
       const activePlayers = [...this.players.values()].filter(
@@ -314,7 +327,7 @@ export class PeerHostedAuthority {
 
     if (message.type === "spectate") {
       const player = this.players.get(clientID);
-      if (player && !this.started) {
+      if (player && !this.started && this.startTimer === null) {
         player.spectator = message.spectator;
         this.publishLobby();
       }
@@ -339,8 +352,22 @@ export class PeerHostedAuthority {
   }
 
   private setLobbyTeam(targetClientID: ClientID, teamIndex: number): void {
+    if (
+      this.started ||
+      this.startTimer !== null ||
+      this.gameConfig.gameMode !== GameMode.Team ||
+      this.gameConfig.playerTeams === undefined ||
+      this.gameConfig.playerTeams === HumansVsNations
+    ) {
+      return;
+    }
     const player = this.players.get(targetClientID);
     if (!player || player.spectator) return;
+    const seated = [...this.players.values()].filter(
+      (entry) => !entry.spectator,
+    ).length;
+    const numberOfTeams = teamCountForConfig(this.gameConfig, seated);
+    if (teamIndex < 0 || teamIndex >= numberOfTeams) return;
     player.teamIndex = teamIndex;
     this.publishLobby();
   }
