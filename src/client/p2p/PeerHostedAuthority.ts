@@ -33,6 +33,15 @@ import {
 import { generateID, toWireGameStartInfo } from "@openfront/shared/SharedUtil";
 import { PeerHostedConnection } from "./PeerHostedConnection";
 
+interface PeerMessageRate {
+  windowStartedAt: number;
+  count: number;
+}
+
+const PEER_MESSAGE_WINDOW_MS = 10_000;
+const MAX_PEER_MESSAGES_PER_WINDOW = 120;
+const MAX_QUEUED_INTENTS = 2_000;
+
 export interface PeerHostedPlayer {
   clientID: ClientID;
   peerId: string | null;
@@ -89,6 +98,7 @@ export class PeerHostedAuthority {
   private gameConfig: GameConfig;
   private readonly players = new Map<ClientID, PeerHostedPlayer>();
   private readonly peerToClient = new Map<string, ClientID>();
+  private readonly peerMessageRates = new Map<string, PeerMessageRate>();
   private readonly intents: StampedIntent[] = [];
   private readonly turns: Turn[] = [];
   private readonly startedAt: number;
@@ -285,11 +295,25 @@ export class PeerHostedAuthority {
     }
     this.unsubscribeData?.();
     this.unsubscribeData = null;
+    this.peerMessageRates.clear();
     this.unsubscribePeerLeft?.();
     this.unsubscribePeerLeft = null;
   }
 
   private onPeerData(peerId: string, payload: unknown): void {
+    const now = Date.now();
+    const rate = this.peerMessageRates.get(peerId) ?? {
+      windowStartedAt: now,
+      count: 0,
+    };
+    if (now - rate.windowStartedAt >= PEER_MESSAGE_WINDOW_MS) {
+      rate.windowStartedAt = now;
+      rate.count = 0;
+    }
+    rate.count++;
+    this.peerMessageRates.set(peerId, rate);
+    if (rate.count > MAX_PEER_MESSAGES_PER_WINDOW) return;
+
     const parsed = PeerHostedClientMessageSchema.safeParse(payload);
     if (!parsed.success) {
       return;
@@ -347,6 +371,7 @@ export class PeerHostedAuthority {
     if (clientID === undefined) return;
 
     if (message.type === "intent") {
+      if (this.intents.length >= MAX_QUEUED_INTENTS) return;
       const hostOnly = [
         "update_game_config",
         "set_lobby_team",
@@ -416,6 +441,7 @@ export class PeerHostedAuthority {
     const clientID = this.peerToClient.get(peerId);
     if (clientID === undefined) return;
     this.peerToClient.delete(peerId);
+    this.peerMessageRates.delete(peerId);
     this.players.delete(clientID);
     this.publishLobby();
   }
