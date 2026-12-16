@@ -179,6 +179,55 @@ describe("PeerHostedAuthority", () => {
     ).not.toBe("OriginalFriend");
     authority.dispose();
   });
+  test("keeps per-viewer clan-tag reveals in the start message", async () => {
+    vi.useFakeTimers();
+    const peer = makeConnection();
+    const localMessages: ServerMessage[] = [];
+    const hostClientID = "Host1234" as ClientID;
+    const authority = new PeerHostedAuthority({
+      connection: peer.connection,
+      gameID: "Abcdefgh" as GameID,
+      hostClientID,
+      gameConfig: {
+        ...defaultPeerHostedGameConfig(),
+        anonymizeNames: true,
+        nameReveals: [hostClientID],
+        startDelay: 0,
+      },
+      hostName: "OriginalHost",
+      hostClanTag: "HOST",
+      onLocalMessage: (message) => localMessages.push(message),
+    });
+    peer.receive("peer-guest-1", {
+      type: "hello",
+      version: P2P_PROTOCOL_VERSION,
+      username: "OriginalFriend",
+      clanTag: "FRND",
+    });
+
+    authority.receiveLocalIntent({ type: "toggle_game_start_timer" } as Intent);
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    const hostStart = localMessages.find(
+      (message) => message.type === "start",
+    ) as Extract<ServerMessage, { type: "start" }>;
+    expect(hostStart.gameStartInfo.players).toMatchObject([
+      { username: "OriginalHost", clanTag: "HOST" },
+      { username: "OriginalFriend", clanTag: "FRND" },
+    ]);
+
+    const guestStart = peer.sent.find(
+      (entry) =>
+        (entry.message as { type?: string }).type === "server_message" &&
+        (entry.message as { message?: { type?: string } }).message?.type ===
+          "start",
+    )?.message as { message: Extract<ServerMessage, { type: "start" }> };
+    expect(guestStart.message.gameStartInfo.players).toMatchObject([
+      { clanTag: null },
+      { username: "OriginalFriend", clanTag: "FRND" },
+    ]);
+    authority.dispose();
+  });
   test("clears an optional player cap using the same patch semantics as the game server", () => {
     const peer = makeConnection();
     const authority = new PeerHostedAuthority({
