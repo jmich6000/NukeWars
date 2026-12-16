@@ -31,6 +31,8 @@ import {
   type PeerHostedServerMessage,
 } from "@openfront/shared/PeerHostedProtocol";
 import { generateID, toWireGameStartInfo } from "@openfront/shared/SharedUtil";
+import { anonWordName } from "@openfront/shared/AnonNames";
+import { simpleHash } from "@openfront/engine-lib/Util";
 import { PeerHostedConnection } from "./PeerHostedConnection";
 
 interface PeerMessageRate {
@@ -237,7 +239,7 @@ export class PeerHostedAuthority {
       this.startsAt = undefined;
       this.sendServerMessageToAll((clientID) => ({
         type: "start",
-        gameStartInfo: wireInfo,
+        gameStartInfo: this.getWireGameStartInfo(clientID),
         turns: [],
         lobbyCreatedAt: this.startedAt,
         myClientID: clientID,
@@ -409,7 +411,7 @@ export class PeerHostedAuthority {
 
     if (message.type === "rejoin" && this.started) {
       const turns = this.turns.slice(message.lastTurn);
-      const gameStartInfo = this.getWireGameStartInfo();
+      const gameStartInfo = this.getWireGameStartInfo(clientID);
       this.sendPeerMessage(peerId, {
         type: "server_message",
         version: 1,
@@ -490,36 +492,95 @@ export class PeerHostedAuthority {
     this.broadcastServerMessage({ type: "turn", turn });
   }
 
-  private publishLobby(): void {
-    const lobby: GameInfo = {
+  private canSeeRealName(
+    viewer: PeerHostedPlayer,
+    target: PeerHostedPlayer,
+  ): boolean {
+    if (!this.gameConfig.anonymizeNames || viewer.clientID === target.clientID) {
+      return true;
+    }
+    if (this.gameConfig.nameReveals?.includes(viewer.clientID)) return true;
+    // Teammates need to recognise one another. Only reveal when the host has
+    // explicitly assigned both seats to the same team; do not infer teams from
+    // clan tags, which would leak team choices before Play.
+    return (
+      viewer.teamIndex !== undefined &&
+      target.teamIndex !== undefined &&
+      viewer.teamIndex === target.teamIndex
+    );
+  }
+
+  private canSeeClanTag(
+    viewer: PeerHostedPlayer,
+    target: PeerHostedPlayer,
+  ): boolean {
+    if (this.gameConfig.disableClanTags) return false;
+    if (!this.gameConfig.anonymizeNames) return true;
+    // Same-team identity reveal is intentionally narrower than a full reveal.
+    if (
+      viewer.teamIndex !== undefined &&
+      target.teamIndex !== undefined &&
+      viewer.teamIndex === target.teamIndex &&
+      viewer.clientID !== target.clientID &&
+      !this.gameConfig.nameReveals?.includes(viewer.clientID)
+    ) {
+      return false;
+    }
+    return this.canSeeRealName(viewer, target);
+  }
+
+  private displayNameFor(
+    viewer: PeerHostedPlayer,
+    target: PeerHostedPlayer,
+  ): string {
+    if (this.canSeeRealName(viewer, target)) return target.username;
+    const slot = [...this.players.keys()].indexOf(target.clientID);
+    return anonWordName(slot, simpleHash(viewer.clientID));
+  }
+
+  private displayClanTagFor(
+    viewer: PeerHostedPlayer,
+    target: PeerHostedPlayer,
+  ): string | null {
+    return this.canSeeClanTag(viewer, target) ? target.clanTag : null;
+  }
+
+  private lobbyInfoFor(viewer: PeerHostedPlayer): GameInfo {
+    return {
       gameID: this.options.gameID,
-      clients: [...this.players.values()].map((player) => ({
-        clientID: player.clientID,
-        username: player.username,
-        clanTag: player.clanTag,
-        ...(player.teamIndex !== undefined
-          ? { teamIndex: player.teamIndex }
+      clients: [...this.players.values()].map((target) => ({
+        clientID: target.clientID,
+        username: this.displayNameFor(viewer, target),
+        clanTag: this.displayClanTagFor(viewer, target),
+        ...(target.teamIndex !== undefined
+          ? { teamIndex: target.teamIndex }
           : {}),
-        ...(player.spectator ? { spectator: true } : {}),
+        ...(target.spectator ? { spectator: true } : {}),
       })),
       lobbyCreatorClientID: this.hostClientID,
       serverTime: Date.now(),
       startsAt: this.startsAt,
       gameConfig: this.gameConfig,
     };
-    this.options.onLocalMessage({
-      type: "lobby_info",
-      lobby,
-      myClientID: this.hostClientID,
-    });
+  }
 
-    for (const [clientID, player] of this.players) {
+  private publishLobby(): void {
+    const host = this.players.get(this.hostClientID);
+    if (host) {
+      this.options.onLocalMessage({
+        type: "lobby_info",
+        lobby: this.lobbyInfoFor(host),
+        myClientID: this.hostClientID,
+      });
+    }
+
+    for (const player of this.players.values()) {
       if (player.peerId === null) continue;
       this.sendPeerMessage(player.peerId, {
         type: "lobby",
         version: 1,
-        lobby,
-        myClientID: clientID,
+        lobby: this.lobbyInfoFor(player),
+        myClientID: player.clientID,
       });
     }
   }
@@ -559,7 +620,11 @@ export class PeerHostedAuthority {
     }
   }
 
-  private getWireGameStartInfo(): WireGameStartInfo {
+  private getWireGameStartInfo(viewerClientID: ClientID): WireGameStartInfo {
+    const viewer = this.players.get(viewerClientID);
+    if (!viewer) {
+      throw new Error("The requesting player is no longer in this lobby.");
+    }
     const info: GameStartInfo = {
       gameID: this.options.gameID,
       lobbyCreatedAt: this.startedAt,
@@ -568,8 +633,8 @@ export class PeerHostedAuthority {
         .filter((player) => !player.spectator)
         .map((player) => ({
           clientID: player.clientID,
-          username: player.username,
-          clanTag: player.clanTag,
+          username: this.displayNameFor(viewer, player),
+          clanTag: this.displayClanTagFor(viewer, player),
           ...(player.teamIndex !== undefined
             ? { teamIndex: player.teamIndex }
             : {}),
