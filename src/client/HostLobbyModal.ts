@@ -240,6 +240,7 @@ export class HostLobbyModal extends BaseModal {
   @state() private peerHostedInviteToken = "";
   @state() private peerHostedSignallingOrigin = "";
   @state() private peerHostedReady = false;
+  @state() private creatingPeerHostedLobby = false;
   @state() private peerHostedError = "";
   @state() private clanOverflowBlocked = false;
   @state() private currentClientID: string = "";
@@ -312,7 +313,10 @@ export class HostLobbyModal extends BaseModal {
     if (!this.lobbyId || lobby.gameID !== this.lobbyId) {
       return;
     }
-    if (this.peerHostedInviteToken) this.peerHostedReady = true;
+    if (this.peerHostedInviteToken) {
+      this.peerHostedReady = true;
+      this.creatingPeerHostedLobby = false;
+    }
     if (this.gameModeLoadedFor !== this.lobbyId) {
       this.gameModeLoadedFor = this.lobbyId;
       if (lobby.gameConfig?.gameMode !== undefined) {
@@ -510,7 +514,9 @@ export class HostLobbyModal extends BaseModal {
         >
           ${translateText("host_modal.title")}
         </span>
-        ${this.peerHostedInviteToken ? nothing : this.renderVisibilityToggle()}
+        ${this.peerHostedInviteToken || this.creatingPeerHostedLobby
+          ? nothing
+          : this.renderVisibilityToggle()}
       `,
       onBack: () => {
         this.leaveLobbyOnClose = true;
@@ -536,7 +542,12 @@ export class HostLobbyModal extends BaseModal {
               .copyText=${`${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}?signal=${encodeURIComponent(this.peerHostedSignallingOrigin)}`}
               display-text="Invite link"
             ></copy-button>`
-            : html`<span class="text-xs text-white/50">Connecting lobby…</span>`
+            : this.peerHostedError
+              ? html`<span
+                  class="text-xs text-red-400"
+                  title=${this.peerHostedError}
+                >Lobby connection failed</span>`
+              : html`<span class="text-xs text-white/50">Connecting lobby…</span>`
           : html`<copy-button
               .lobbyId=${this.lobbyId}
               .lobbySuffix=${this.lobbyUrlSuffix}
@@ -564,7 +575,7 @@ export class HostLobbyModal extends BaseModal {
   // one-way (the server rejects unlisting), so the Private segment goes away
   // once the lobby is listed.
   private renderVisibilityToggle() {
-    if (this.peerHostedInviteToken) return nothing;
+    if (this.peerHostedInviteToken || this.creatingPeerHostedLobby) return nothing;
     const segment = (labelKey: string, isPublic: boolean) => html`
       <button
         class="px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all ${
@@ -676,6 +687,8 @@ export class HostLobbyModal extends BaseModal {
 
   private handleVisibilitySelect(isPublic: boolean) {
     if (
+      this.peerHostedInviteToken ||
+      this.creatingPeerHostedLobby ||
       this.listingRequestInFlight ||
       isPublic === this.publiclyListed ||
       !this.lobbyId
@@ -942,7 +955,8 @@ export class HostLobbyModal extends BaseModal {
           <game-config-settings
             class="block"
             ?hidden=${this.shownScenario() !== null}
-            .locked=${this.publiclyListed}
+            .locked=${this.publiclyListed ||
+              (this.creatingPeerHostedLobby && !this.peerHostedReady)}
             .sectionGapClass=${"space-y-10"}
             .settings=${{
               map: {
@@ -1219,6 +1233,7 @@ export class HostLobbyModal extends BaseModal {
     this.clanOverflowBlocked = false;
     this.pendingPlayAttempt = false;
     this.currentClientID = "";
+    this.creatingPeerHostedLobby = false;
     this.browserPick = browserPickFrom(args);
     this.startLobbyUpdates();
     void getUserMe().then((userMe) => {
@@ -1250,9 +1265,9 @@ export class HostLobbyModal extends BaseModal {
       return;
     }
 
-    // New private lobbies use a browser-hosted room. The small server
-    // endpoint only helps peers discover one another; game traffic is sent
-    // directly over WebRTC data channels.
+    // New private lobbies use a browser-hosted room. Lock settings until the
+    // local host authority publishes its first lobby snapshot.
+    this.creatingPeerHostedLobby = true;
     void this.createPeerHostedLobby();
     // BaseModal.firstUpdated() owns modalEl.onClose so the o-modal close path
     // (backdrop / close button) runs confirmBeforeClose(). Don't override it
@@ -1310,6 +1325,7 @@ export class HostLobbyModal extends BaseModal {
       if (this.peerHostedConnection === connection) {
         this.peerHostedConnection = null;
       }
+      this.creatingPeerHostedLobby = false;
       this.peerHostedError =
         error instanceof Error
           ? error.message
@@ -1437,6 +1453,7 @@ export class HostLobbyModal extends BaseModal {
     this.peerHostedInviteToken = "";
     this.peerHostedSignallingOrigin = "";
     this.peerHostedReady = false;
+    this.creatingPeerHostedLobby = false;
     this.peerHostedError = "";
     this.clients = [];
     this.myFriends = [];
@@ -2258,6 +2275,7 @@ export class HostLobbyModal extends BaseModal {
     checked: boolean,
     options?: ListLobbyOptions,
   ) {
+    if (this.peerHostedInviteToken || this.creatingPeerHostedLobby) return;
     this.listingRequestInFlight = true;
     const wasListed = this.publiclyListed;
     this.publiclyListed = checked;
