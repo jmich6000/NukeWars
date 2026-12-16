@@ -1130,7 +1130,7 @@ export class HostLobbyModal extends BaseModal {
                 : undefined
             }
             .onToggleNameReveal=${
-              this.publiclyListed || this.peerHostedInviteToken
+              this.publiclyListed
                 ? undefined
                 : (clientID: string) => this.toggleNameReveal(clientID)
             }
