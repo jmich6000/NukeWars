@@ -66,6 +66,14 @@ export class PeerHostedConnection {
   private readonly dataListeners = new Set<
     (peerId: string, message: unknown) => void
   >();
+  // The host can receive a guest's hello before Main finishes constructing
+  // the host Transport/Authority. Buffer a small number of early messages so
+  // the hello is delivered as soon as the authority subscribes.
+  private readonly pendingDataMessages: Array<{
+    peerId: string;
+    message: unknown;
+  }> = [];
+  private static readonly MAX_PENDING_DATA_MESSAGES = 128;
   private readonly peerJoinedListeners = new Set<
     (peer: PeerDescriptor) => void
   >();
@@ -131,7 +139,19 @@ export class PeerHostedConnection {
     listener: (peerId: string, message: unknown) => void,
   ): () => void {
     this.dataListeners.add(listener);
+    if (this.dataListeners.size === 1) {
+      for (const pending of this.pendingDataMessages.splice(0)) {
+        this.dispatchData(pending.peerId, pending.message);
+      }
+    }
     return () => this.dataListeners.delete(listener);
+  }
+
+  private dispatchData(peerId: string, message: unknown): void {
+    this.callbacks.onData?.(peerId, message);
+    for (const listener of this.dataListeners) {
+      listener(peerId, message);
+    }
   }
 
   subscribePeerJoined(listener: (peer: PeerDescriptor) => void): () => void {
@@ -253,6 +273,8 @@ export class PeerHostedConnection {
       entry.connection.close();
     }
     this.peerConnections.clear();
+    this.pendingDataMessages.length = 0;
+    this.dataListeners.clear();
     this.signalling = null;
   }
 
@@ -529,10 +551,20 @@ export class PeerHostedConnection {
     channel.onmessage = (event) => {
       try {
         const message = JSON.parse(String(event.data));
-        this.callbacks.onData?.(peerId, message);
-        for (const listener of this.dataListeners) {
-          listener(peerId, message);
+        if (this.dataListeners.size === 0 && !this.callbacks.onData) {
+          if (
+            this.pendingDataMessages.length >=
+            PeerHostedConnection.MAX_PENDING_DATA_MESSAGES
+          ) {
+            this.callbacks.onError?.(
+              "The lobby sent too many messages before the game client connected.",
+            );
+            return;
+          }
+          this.pendingDataMessages.push({ peerId, message });
+          return;
         }
+        this.dispatchData(peerId, message);
       } catch {
         this.callbacks.onError?.("A peer sent an invalid game message.");
       }
