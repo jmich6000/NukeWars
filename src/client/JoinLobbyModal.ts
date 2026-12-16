@@ -885,7 +885,8 @@ export class JoinLobbyModal extends BaseModal {
     // disconnect the player mid game-start.
     this.leaveLobbyOnClose = true;
     this.hostedLobbiesLoaded = false;
-    void this.hostedLobbySocket.start();
+    const hasPeerInvite = typeof args?.peerHostedInviteToken === "string";
+    if (!hasPeerInvite) void this.hostedLobbySocket.start();
     void getUserMe().then((userMe) => {
       this.hardBalance =
         userMe === false ? 0 : (userMe.player.currency?.hard ?? 0);
