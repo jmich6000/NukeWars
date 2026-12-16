@@ -26,7 +26,7 @@ import type {
 } from "@openfront/shared/WireSchemas";
 import {
   PeerHostedClientMessageSchema,
-  PeerHostedServerMessage,
+  type PeerHostedServerMessage,
 } from "@openfront/shared/PeerHostedProtocol";
 import { generateID, toWireGameStartInfo } from "@openfront/shared/SharedUtil";
 import { PeerHostedConnection } from "./PeerHostedConnection";
@@ -223,6 +223,14 @@ export class PeerHostedAuthority {
 
   receiveLocalMessage(message: { type: "intent"; intent: Intent }): void {
     this.receiveLocalIntent(message.intent);
+  }
+
+  setLocalSpectating(spectator: boolean): void {
+    if (this.started) return;
+    const host = this.players.get(this.hostClientID);
+    if (!host) return;
+    host.spectator = spectator;
+    this.publishLobby();
   }
 
   dispose(): void {
