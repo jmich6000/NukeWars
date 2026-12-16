@@ -449,6 +449,15 @@ export class PeerHostedAuthority {
     if (clientID === undefined) return;
     this.peerToClient.delete(peerId);
     this.peerMessageRates.delete(peerId);
+
+    if (this.started || this.startTimer !== null) {
+      // The simulation already contains this player. Keep their start-info
+      // identity stable, but stop trying to send them turns.
+      const player = this.players.get(clientID);
+      if (player) player.peerId = null;
+      return;
+    }
+
     this.players.delete(clientID);
     this.publishLobby();
   }
