@@ -343,6 +343,7 @@ export interface JoinLobbyEvent {
   peerHosted?: {
     role: "host" | "guest";
     inviteToken?: string;
+    signallingUrl?: string;
     connection?: PeerHostedConnection;
   };
 }
@@ -1768,6 +1769,54 @@ class Client {
         return;
       }
       const inviteToken = parsedInvite.data;
+      const signalOriginParam = new URLSearchParams(window.location.search).get(
+        "signal",
+      );
+      let signallingUrl: string;
+      if (signalOriginParam !== null) {
+        try {
+          const signalOrigin = new URL(signalOriginParam);
+          const host = signalOrigin.hostname.toLowerCase();
+          const audience = ClientEnv.jwtAudience().toLowerCase();
+          const allowedHost =
+            host === audience ||
+            host.endsWith(`.${audience}`) ||
+            host.endsWith(".openfront.io") ||
+            host.endsWith(".openfront.dev") ||
+            (host === "localhost" && ClientEnv.env() === GameEnv.Dev);
+          const allowedProtocol =
+            signalOrigin.protocol === "wss:" ||
+            (signalOrigin.protocol === "ws:" &&
+              ClientEnv.env() === GameEnv.Dev &&
+              host === "localhost");
+          if (
+            !allowedHost ||
+            !allowedProtocol ||
+            signalOrigin.pathname !== "/" ||
+            signalOrigin.username !== "" ||
+            signalOrigin.password !== "" ||
+            signalOrigin.search !== "" ||
+            signalOrigin.hash !== ""
+          ) {
+            throw new Error("The invite points to an unsupported signalling server.");
+          }
+          signallingUrl = `${signalOrigin.protocol}//${signalOrigin.host}/p2p`;
+        } catch (error) {
+          console.warn("Rejected peer-hosted signalling server in invite:", error);
+          history.replaceState(null, "", "/");
+          void showInGameAlert("This friends-lobby invite link has an invalid server address.");
+          return;
+        }
+      } else {
+        try {
+          await ensureServerList();
+          signallingUrl = `${ClientEnv.serverWsBase()}/p2p`;
+        } catch (error) {
+          console.warn("No signalling server is available for this invite:", error);
+          void showInGameAlert("Could not find a game server for this friends-lobby invite.");
+          return;
+        }
+      }
       await loadModal("join-lobby-modal").catch((error) => {
         console.error("join-lobby-modal failed to load:", error);
       });
@@ -1786,6 +1835,7 @@ class Client {
             peerHosted: {
               role: "guest",
               inviteToken,
+              signallingUrl,
             },
           } as JoinLobbyEvent,
           bubbles: true,
