@@ -26,6 +26,7 @@ import {
 } from "@openfront/engine-api/game/GameTypes";
 import {
   parseClientAnonymize,
+  WireGameStartInfoSchema,
 } from "@openfront/shared/WireSchemas";
 import type {
   ClientAnonymize,
@@ -37,7 +38,7 @@ import {
   PeerHostedClientMessageSchema,
   type PeerHostedServerMessage,
 } from "@openfront/shared/PeerHostedProtocol";
-import { generateID, toWireGameStartInfo } from "@openfront/shared/SharedUtil";
+import { generateID } from "@openfront/shared/SharedUtil";
 import { anonWordName } from "@openfront/shared/AnonNames";
 import { simpleHash } from "@openfront/engine-lib/Util";
 import { sanitizeConfigForWire } from "@openfront/shared/SanitizeConfig";
