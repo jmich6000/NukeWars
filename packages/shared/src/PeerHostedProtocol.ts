@@ -18,6 +18,7 @@ import {
  * carry the game's ordinary turn stream; gameplay uses the peer data channel.
  */
 export const P2P_PROTOCOL_VERSION = 1 as const;
+export const MAX_PEER_HOSTED_CONNECTIONS = 16;
 
 export const PeerIdSchema = z
   .string()
@@ -140,7 +141,7 @@ export const SignallingServerMessageSchema = z.discriminatedUnion("type", [
       version: VersionSchema,
       inviteToken: InviteTokenSchema,
       self: PeerDescriptorSchema,
-      peers: z.array(PeerDescriptorSchema).max(15),
+      peers: z.array(PeerDescriptorSchema).max(MAX_PEER_HOSTED_CONNECTIONS - 1),
     })
     .strict(),
   z
