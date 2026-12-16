@@ -1756,11 +1756,11 @@ class Client {
     // the server's game ID. Keep this route separate from /game/<id>, which
     // remains the existing server-hosted join path.
     const peerInviteMatch = window.location.pathname.match(
-      /^(?:\\/v\\/[^/]+)?\\/join\\/([^/]+)\\/?$/,
+      String.raw`/^(?:\/v\/[^/]+)?\/join\/([^/]+)\/?$/`,
     );
     if (peerInviteMatch) {
       const parsedInvite = InviteTokenSchema.safeParse(
-        decodeURIComponent(peerInviteMatch[1]),
+        peerInviteMatch[1],
       );
       if (!parsedInvite.success) {
         history.replaceState(null, "", "/");
