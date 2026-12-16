@@ -1261,11 +1261,13 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private async createPeerHostedLobby(): Promise<void> {
+    const closeCountAtStart = this.closeCount;
     let connection: PeerHostedConnection | null = null;
     try {
       // On the production site the page may be served from a static origin.
       // Select a game server and use its master endpoint for signalling.
       await ensureServerList();
+      if (closeCountAtStart !== this.closeCount || !this.isModalOpen) return;
       this.peerHostedSignallingOrigin = ClientEnv.serverWsBase();
       connection = new PeerHostedConnection({
         signallingUrl: `${this.peerHostedSignallingOrigin}/p2p`,
@@ -1277,6 +1279,10 @@ export class HostLobbyModal extends BaseModal {
       });
       this.peerHostedConnection = connection;
       const room = await connection.createRoom("Host");
+      if (closeCountAtStart !== this.closeCount || !this.isModalOpen) {
+        connection.close();
+        return;
+      }
       this.peerHostedInviteToken = room.inviteToken;
       this.peerHostedReady = false;
       this.lobbyId = generateID();
