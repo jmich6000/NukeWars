@@ -33,7 +33,7 @@ import {
   showToast,
   translateText,
 } from "../client/Utils";
-import { createLobby, getUserMe, queueLobby, setLobbyListed } from "./Api";
+import { getUserMe, queueLobby, setLobbyListed } from "./Api";
 import "./components/baseComponents/Modal";
 import { BaseModal } from "./components/BaseModal";
 import "./components/ConfirmDialog";
@@ -1271,6 +1271,7 @@ export class HostLobbyModal extends BaseModal {
       const url = await this.constructUrl();
       this.updateLobbyHistory(url);
       await this.updateComplete;
+      void (this.querySelector("copy-button") as CopyButton)?.handleCopy();
 
       this.dispatchEvent(
         new CustomEvent("join-lobby", {
@@ -1365,12 +1366,13 @@ export class HostLobbyModal extends BaseModal {
     this.closeCount++;
     this.browserPick = null;
     this.stopLobbyUpdates();
-    // The game Transport owns the live connection once a lobby has started.
-    // On a normal lobby close before that hand-off, close any pending room.
-    this.peerHostedConnection?.close();
-    this.peerHostedConnection = null;
     if (this.leaveLobbyOnClose) {
       this.leaveLobby();
+      // A pending room that never made it into Transport still belongs to
+      // this modal. Once started, leaveLobbyOnClose is disarmed and Transport
+      // owns the connection for the whole match.
+      this.peerHostedConnection?.close();
+      this.peerHostedConnection = null;
       this.updateHistory("/"); // Reset URL to base
     }
     gamePortal.hideInviteButton();
