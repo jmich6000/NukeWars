@@ -197,7 +197,8 @@ export class PeerHostedAuthority {
   }
 
   receiveLocalIntent(intent: Intent): void {
-    if (!this.started && this.startTimer === null) {
+    if (!this.started) {
+      if (this.startTimer !== null) return;
       if (intent.type === "update_game_config") {
         this.updateGameConfig(intent.config);
       } else if (intent.type === "set_lobby_team") {
