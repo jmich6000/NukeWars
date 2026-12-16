@@ -4,7 +4,10 @@ import {
 } from "@openfront/engine-api/Schemas";
 import { GameMode, HumansVsNations } from "@openfront/engine-api/game/GameTypes";
 import { applyGameConfigPatch } from "@openfront/shared/ConfigPatch";
-import { teamCountForConfig } from "@openfront/shared/LobbyTeams";
+import {
+  resolveTeamIndices,
+  teamCountForConfig,
+} from "@openfront/shared/LobbyTeams";
 import type {
   ClientID,
   GameConfig,
@@ -197,28 +200,29 @@ export class PeerHostedAuthority {
     }, waitBeforePrestart);
   }
 
+  private resolveStartTeams(): void {
+    const seated = [...this.players.values()].filter(
+      (player) => !player.spectator,
+    );
+    const resolved = resolveTeamIndices(
+      seated,
+      this.gameConfig,
+      () => undefined,
+    );
+    if (!resolved) return;
+    for (const player of seated) {
+      const teamIndex = resolved.get(player.clientID);
+      if (teamIndex !== undefined) player.teamIndex = teamIndex;
+    }
+  }
+
   private beginPrestart(): void {
     if (this.started || this.startsAt === undefined) return;
 
-    // Capture the roster and settings at the same point the game server
-    // commits to prestart. The host may edit both during the countdown.
-    const gameStartInfo: GameStartInfo = {
-      gameID: this.options.gameID,
-      lobbyCreatedAt: this.startedAt,
-      config: this.gameConfig,
-      players: [...this.players.values()]
-        .filter((player) => !player.spectator)
-        .map((player) => ({
-          clientID: player.clientID,
-          username: player.username,
-          clanTag: player.clanTag,
-          ...(player.teamIndex !== undefined
-            ? { teamIndex: player.teamIndex }
-            : {}),
-          ...(player.isLobbyCreator ? { isLobbyCreator: true } : {}),
-        })),
-    };
-    const wireInfo = toWireGameStartInfo(gameStartInfo);
+    // Resolve the remaining team assignments once, on the host, before
+    // sending prestart. The resulting client IDs/teams are shared by all
+    // peers and remain stable for the simulation.
+    this.resolveStartTeams();
     // The countdown has ended: clear it from the shared lobby snapshot before
     // the normal prestart event makes the main shell close the lobby modal.
     this.startsAt = undefined;
