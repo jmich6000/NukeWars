@@ -107,6 +107,7 @@ export class JoinLobbyModal extends BaseModal {
   @state() private previewPlayerCount: number | null = null;
   @state() private gameConfig: GameConfig | null = null;
   @state() private currentLobbyId: string = "";
+  @state() private peerHostedInviteToken = "";
   @state() private currentClientID: string = "";
   // The map's nation count. Null until the map manifest loads: the config panel
   // now renders while still connecting, and a numeric 0 would make any numeric
@@ -195,6 +196,9 @@ export class JoinLobbyModal extends BaseModal {
 
   private readonly handleLobbyInfo = (event: LobbyInfoEvent) => {
     const lobby = event.lobby;
+    // P2P guests use a temporary local ID while the WebRTC handshake runs.
+    // The first host snapshot replaces it with the host's shared lobby ID.
+    this.currentLobbyId = lobby.gameID;
     const wasOverflowBlocked = this.clanOverflowBlocked;
     this.currentClientID = event.myClientID;
     this.myFriends = event.myFriends ?? [];
@@ -246,9 +250,17 @@ export class JoinLobbyModal extends BaseModal {
       this.gameConfig.gameMode !== GameMode.Team;
     const canShare = this.gameConfig !== null && !isPublicFfa;
     const copy = canShare
-      ? html`<copy-button .lobbyId=${this.currentLobbyId}></copy-button>`
+      ? this.peerHostedInviteToken
+        ? html`<copy-button
+            .copyText=${`${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}`}
+            display-text="Invite link"
+          ></copy-button>`
+        : html`<copy-button .lobbyId=${this.currentLobbyId}></copy-button>`
       : undefined;
-    const invite = canShare ? inviteFriendsButton() : undefined;
+    const invite =
+      canShare && !this.peerHostedInviteToken
+        ? inviteFriendsButton()
+        : undefined;
     return modalHeader({
       // titleContent (not title) so boost and the bell can sit at the right edge of the
       // title row via ml-auto, next to the copy/invite cluster. On a phone the
@@ -882,6 +894,17 @@ export class JoinLobbyModal extends BaseModal {
     });
     const lobbyId = typeof args?.lobbyId === "string" ? args.lobbyId : "";
     const lobbyInfo = args?.lobbyInfo as GameInfo | PublicGameInfo | undefined;
+    const peerHostedInviteToken =
+      typeof args?.peerHostedInviteToken === "string"
+        ? args.peerHostedInviteToken
+        : "";
+    if (peerHostedInviteToken) {
+      this.peerHostedInviteToken = peerHostedInviteToken;
+      this.startTrackingLobby("peer-hosted");
+      this.isConnecting = true;
+      return;
+    }
+    this.peerHostedInviteToken = "";
     if (lobbyId) {
       this.startTrackingLobby(lobbyId, lobbyInfo);
       // If opened with lobbyId but no lobbyInfo (URL join case), auto-join the lobby
@@ -970,6 +993,7 @@ export class JoinLobbyModal extends BaseModal {
   private resetTrackingState() {
     this.stopLobbyUpdates();
     this.currentLobbyId = "";
+    this.peerHostedInviteToken = "";
     this.currentClientID = "";
     this.myFriends = [];
     this.clanOverflowBlocked = false;
