@@ -144,8 +144,16 @@ export class PeerHostedAuthority {
     return this.gameConfig;
   }
 
+  private isStartLocked(): boolean {
+    return (
+      this.started ||
+      this.startTimer !== null ||
+      (this.startsAt !== undefined && Date.now() >= this.startsAt)
+    );
+  }
+
   updateGameConfig(patch: GameConfigPatch): void {
-    if (this.started || this.startTimer !== null) {
+    if (this.isStartLocked()) {
       throw new Error("Game settings cannot change after the match starts.");
     }
     const parsed = GameConfigPatchSchema.safeParse(patch);
@@ -164,7 +172,7 @@ export class PeerHostedAuthority {
    * window is then sent to every browser so map loading can finish.
    */
   toggleGameStartTimer(): void {
-    if (this.started || this.startTimer !== null) return;
+    if (this.isStartLocked()) return;
 
     if (this.startsAt !== undefined) {
       if (this.prestartTimer !== null) {
@@ -243,7 +251,7 @@ export class PeerHostedAuthority {
 
   receiveLocalIntent(intent: Intent): void {
     if (!this.started) {
-      if (this.startTimer !== null) return;
+      if (this.isStartLocked()) return;
       if (intent.type === "update_game_config") {
         this.updateGameConfig(intent.config);
       } else if (intent.type === "set_lobby_team") {
@@ -273,7 +281,7 @@ export class PeerHostedAuthority {
   }
 
   setLocalSpectating(spectator: boolean): void {
-    if (this.started || this.startTimer !== null) return;
+    if (this.isStartLocked()) return;
     const host = this.players.get(this.hostClientID);
     if (!host) return;
     host.spectator = spectator;
@@ -322,7 +330,7 @@ export class PeerHostedAuthority {
 
     if (message.type === "hello") {
       if (this.peerToClient.has(peerId)) return;
-      if (this.started || this.startTimer !== null) {
+      if (this.isStartLocked()) {
         this.sendPeerMessage(peerId, {
           type: "server_message",
           version: 1,
@@ -392,7 +400,7 @@ export class PeerHostedAuthority {
 
     if (message.type === "spectate") {
       const player = this.players.get(clientID);
-      if (player && !this.started && this.startTimer === null) {
+      if (player && !this.isStartLocked()) {
         player.spectator = message.spectator;
         this.publishLobby();
       }
@@ -418,8 +426,7 @@ export class PeerHostedAuthority {
 
   private setLobbyTeam(targetClientID: ClientID, teamIndex: number): void {
     if (
-      this.started ||
-      this.startTimer !== null ||
+      this.isStartLocked() ||
       this.gameConfig.gameMode !== GameMode.Team ||
       this.gameConfig.playerTeams === undefined ||
       this.gameConfig.playerTeams === HumansVsNations
