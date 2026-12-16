@@ -101,6 +101,31 @@ describe("PeerHostedAuthority", () => {
     authority.dispose();
   });
 
+  test("strips account allowlists and name-reveal account IDs from lobby snapshots", () => {
+    const peer = makeConnection();
+    const localMessages: ServerMessage[] = [];
+    const authority = new PeerHostedAuthority({
+      connection: peer.connection,
+      gameID: "Abcdefgh" as GameID,
+      gameConfig: {
+        ...defaultPeerHostedGameConfig(),
+        allowedPublicIds: ["account-secret"],
+        nameRevealPublicIds: ["reveal-secret"],
+      },
+      hostName: "Host",
+      hostClanTag: null,
+      onLocalMessage: (message) => localMessages.push(message),
+    });
+
+    const snapshot = localMessages[0] as Extract<
+      ServerMessage,
+      { type: "lobby_info" }
+    >;
+    expect(snapshot.lobby.gameConfig).toBeDefined();
+    expect(snapshot.lobby.gameConfig).not.toHaveProperty("allowedPublicIds");
+    expect(snapshot.lobby.gameConfig).not.toHaveProperty("nameRevealPublicIds");
+    authority.dispose();
+  });
   test("uses per-viewer aliases when lobby name anonymisation is enabled", () => {
     const peer = makeConnection();
     const localMessages: ServerMessage[] = [];
