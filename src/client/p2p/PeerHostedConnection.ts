@@ -510,7 +510,12 @@ export class PeerHostedConnection {
       if (!event.candidate) return;
       this.sendPeerSignal(peerId, {
         kind: "candidate",
-        candidate: event.candidate.toJSON(),
+        candidate: {
+          candidate: event.candidate.candidate,
+          sdpMid: event.candidate.sdpMid,
+          sdpMLineIndex: event.candidate.sdpMLineIndex,
+          usernameFragment: event.candidate.usernameFragment ?? undefined,
+        },
       });
     };
     connection.onconnectionstatechange = () => {
