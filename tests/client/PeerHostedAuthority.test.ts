@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { GameID, Intent } from "@openfront/engine-api/Schemas";
+import type { ClientID, GameID, Intent } from "@openfront/engine-api/Schemas";
 import type { PeerHostedConnection } from "../../src/client/p2p/PeerHostedConnection";
 import {
   defaultPeerHostedGameConfig,
@@ -101,6 +101,59 @@ describe("PeerHostedAuthority", () => {
     authority.dispose();
   });
 
+  test("uses per-viewer aliases when lobby name anonymisation is enabled", () => {
+    const peer = makeConnection();
+    const localMessages: ServerMessage[] = [];
+    const hostClientID = "Host1234" as ClientID;
+    const authority = new PeerHostedAuthority({
+      connection: peer.connection,
+      gameID: "Abcdefgh" as GameID,
+      hostClientID,
+      gameConfig: { ...defaultPeerHostedGameConfig(), anonymizeNames: true },
+      hostName: "OriginalHost",
+      hostClanTag: "HOST",
+      onLocalMessage: (message) => localMessages.push(message),
+    });
+
+    peer.receive("peer-guest-1", {
+      type: "hello",
+      version: P2P_PROTOCOL_VERSION,
+      username: "OriginalFriend",
+      clanTag: "FRND",
+    });
+    const friend = authority.getPlayers().find(
+      (player) => player.peerId === "peer-guest-1",
+    )!;
+    const guestFrame = peer.sent.filter(
+      (entry) =>
+        entry.peerId === "peer-guest-1" &&
+        (entry.message as { type?: string }).type === "lobby",
+    ).at(-1)!.message as {
+      lobby: { clients: Array<{ clientID: string; username: string; clanTag: string | null }> };
+    };
+    const hostAsSeenByFriend = guestFrame.lobby.clients.find(
+      (client) => client.clientID === hostClientID,
+    )!;
+    const friendAsSeenBySelf = guestFrame.lobby.clients.find(
+      (client) => client.clientID === friend.clientID,
+    )!;
+    expect(hostAsSeenByFriend.username).not.toBe("OriginalHost");
+    expect(hostAsSeenByFriend.clanTag).toBeNull();
+    expect(friendAsSeenBySelf.username).toBe("OriginalFriend");
+    expect(friendAsSeenBySelf.clanTag).toBe("FRND");
+
+    const hostFrame = localMessages[0] as unknown as {
+      type: string;
+      lobby: { clients: Array<{ clientID: string; username: string }> };
+    };
+    expect(
+      hostFrame.lobby.clients.find((client) => client.clientID === hostClientID)?.username,
+    ).toBe("OriginalHost");
+    expect(
+      hostFrame.lobby.clients.find((client) => client.clientID === friend.clientID)?.username,
+    ).not.toBe("OriginalFriend");
+    authority.dispose();
+  });
   test("clears an optional player cap using the same patch semantics as the game server", () => {
     const peer = makeConnection();
     const authority = new PeerHostedAuthority({
