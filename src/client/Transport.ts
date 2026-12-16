@@ -646,6 +646,14 @@ export class Transport {
       return;
     }
     if (message.type === "server_message") {
+      if (message.message.type === "error") {
+        this.failPeerHostedSession(
+          message.message.error,
+          message.message.message ??
+            "The host could not admit you to this friends lobby.",
+        );
+        return;
+      }
       this.isSessionReady = true;
       this.onmessage?.(message.message);
       return;
