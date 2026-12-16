@@ -6,6 +6,7 @@ import {
   PeerHostedAuthority,
 } from "../../src/client/p2p/PeerHostedAuthority";
 import { P2P_PROTOCOL_VERSION } from "@openfront/shared/PeerHostedProtocol";
+import type { ServerMessage } from "@openfront/shared/WireSchemas";
 
 function makeConnection() {
   const dataListeners = new Set<
@@ -56,7 +57,7 @@ describe("PeerHostedAuthority", () => {
 
   test("publishes lobby snapshots and gives each guest a host-assigned client id", () => {
     const peer = makeConnection();
-    const localMessages: Array<{ type: string; [key: string]: unknown }> = [];
+    const localMessages: ServerMessage[] = [];
     const authority = new PeerHostedAuthority({
       connection: peer.connection,
       gameID: "Abcdefgh" as GameID,
@@ -151,7 +152,7 @@ describe("PeerHostedAuthority", () => {
   test("stamps guest intents and broadcasts the same numbered turns to every client", async () => {
     vi.useFakeTimers();
     const peer = makeConnection();
-    const localMessages: Array<{ type: string; [key: string]: unknown }> = [];
+    const localMessages: ServerMessage[] = [];
     const authority = new PeerHostedAuthority({
       connection: peer.connection,
       gameID: "Abcdefgh" as GameID,
