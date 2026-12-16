@@ -1,4 +1,8 @@
-import { ID, IntentSchema } from "@openfront/engine-api/Schemas";
+import {
+  ID,
+  IntentSchema,
+  JoinUsernameSchema,
+} from "@openfront/engine-api/Schemas";
 import { z } from "zod";
 import { GameInfoSchema, ServerMessageSchema } from "./WireSchemas";
 
@@ -205,7 +209,7 @@ export const PeerHostedClientMessageSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("hello"),
       version: VersionSchema,
-      username: PeerDisplayNameSchema,
+      username: JoinUsernameSchema,
       clanTag: z.string().max(32).nullable(),
       spectator: z.boolean().optional(),
     })
