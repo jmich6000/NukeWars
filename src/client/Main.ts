@@ -9,7 +9,8 @@ import {
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import { GameEnv } from "@openfront/shared/configuration/Env";
 import { EventBus } from "@openfront/shared/EventBus";
-import { toWireGameStartInfo } from "@openfront/shared/SharedUtil";
+import { generateID, toWireGameStartInfo } from "@openfront/shared/SharedUtil";
+import { InviteTokenSchema } from "@openfront/shared/PeerHostedProtocol";
 import {
   encodeClientAnonymize,
   GameInfo,
@@ -1751,6 +1752,50 @@ class Client {
   }
 
   private async handleUrl() {
+    // Browser-hosted friend lobbies use an opaque invite token rather than
+    // the server's game ID. Keep this route separate from /game/<id>, which
+    // remains the existing server-hosted join path.
+    const peerInviteMatch = window.location.pathname.match(
+      /^(?:\\/v\\/[^/]+)?\\/join\\/([^/]+)\\/?$/,
+    );
+    if (peerInviteMatch) {
+      const parsedInvite = InviteTokenSchema.safeParse(
+        decodeURIComponent(peerInviteMatch[1]),
+      );
+      if (!parsedInvite.success) {
+        history.replaceState(null, "", "/");
+        void showInGameAlert("This friends-lobby invite link is invalid.");
+        return;
+      }
+      const inviteToken = parsedInvite.data;
+      await loadModal("join-lobby-modal").catch((error) => {
+        console.error("join-lobby-modal failed to load:", error);
+      });
+      const modal = this.loadedJoinModal();
+      if (!modal) {
+        void showInGameAlert("The friends lobby screen could not be opened.");
+        return;
+      }
+      window.showPage?.("page-join-lobby");
+      modal.open({ peerHostedInviteToken: inviteToken });
+      document.dispatchEvent(
+        new CustomEvent("join-lobby", {
+          detail: {
+            gameID: generateID(),
+            source: "private",
+            peerHosted: {
+              role: "guest",
+              inviteToken,
+            },
+          } as JoinLobbyEvent,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        }),
+      );
+      return;
+    }
+
     // Portals carry the invite in their own URL, not our hash.
     if (gamePortal.isOnGamePortal()) {
       const lobbyId = await gamePortal.getInviteGameId();
@@ -2576,7 +2621,15 @@ class Client {
       setInGameSignal(true);
 
       const lobbyIdHidden = !this.userSettings.lobbyIdVisibility();
-      if (
+      if (lobby.peerHosted !== undefined) {
+        // Keep the /join/<token> URL: the synthetic local game ID is not a
+        // server-addressable lobby ID and must never replace the invite link.
+        history.pushState(
+          null,
+          "",
+          window.location.pathname + window.location.search,
+        );
+      } else if (
         isReplayShellHost(window.location.hostname) ||
         isSingleplayer ||
         lobby.gameRecord !== undefined
