@@ -165,6 +165,7 @@ export interface LobbyConfig {
   peerHosted?: {
     role: "host" | "guest";
     inviteToken?: string;
+    signallingUrl?: string;
     connection?: PeerHostedConnection;
   };
 }
