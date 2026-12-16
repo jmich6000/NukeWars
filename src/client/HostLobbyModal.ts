@@ -1325,6 +1325,12 @@ export class HostLobbyModal extends BaseModal {
       );
     } catch (error) {
       connection?.close();
+      if (
+        closeCountAtStart !== this.closeCount ||
+        !this.isModalOpen
+      ) {
+        return;
+      }
       if (this.peerHostedConnection === connection) {
         this.peerHostedConnection = null;
       }
