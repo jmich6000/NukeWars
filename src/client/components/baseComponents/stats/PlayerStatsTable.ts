@@ -9,18 +9,23 @@ import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { translateText } from "../../../Utils";
 
-// Display order for the buildings table. Declared as a Record rather than a
-// bare array so `satisfies` fails compilation when a structure is added to
-// `otherUnits` without being placed here — a standalone type-level assertion
-// would trip no-unused-vars. "wshp" is the one deliberate omission: warships
-// are not buildings and have their own section below.
+// Display order for the non-warship unit stats. Declared as a Record rather
+// than a bare array so `satisfies` fails compilation when a unit is added to
+// `otherUnits` without being placed here. Warships have their own section.
 const BUILDING_ORDER = {
   city: 1,
   port: 2,
   fact: 3,
-  defp: 4,
-  silo: 5,
-  saml: 6,
+  matf: 4,
+  defp: 5,
+  silo: 6,
+  adlp: 7,
+  saml: 8,
+  asms: 9,
+  ladf: 10,
+  radr: 11,
+  subs: 12,
+  frig: 13,
 } as const satisfies Record<
   Exclude<(typeof otherUnits)[number], "wshp">,
   number
@@ -39,9 +44,16 @@ const UNIT_LABEL_KEYS = {
   city: "unit_type.city",
   defp: "unit_type.defense_post",
   fact: "unit_type.factory",
+  matf: "unit_type.material_factory",
   port: "unit_type.port",
   saml: "unit_type.sam_launcher",
   silo: "unit_type.missile_silo",
+  adlp: "unit_type.advanced_launchpad",
+  asms: "unit_type.advanced_sam",
+  ladf: "unit_type.laser_air_defense",
+  radr: "unit_type.radar_tower",
+  subs: "unit_type.submarine",
+  frig: "unit_type.frigate",
   wshp: "unit_type.warship",
   abomb: "unit_type.atom_bomb",
   hbomb: "unit_type.hydrogen_bomb",
