@@ -36,6 +36,7 @@ import {
 import { generateID, toWireGameStartInfo } from "@openfront/shared/SharedUtil";
 import { anonWordName } from "@openfront/shared/AnonNames";
 import { simpleHash } from "@openfront/engine-lib/Util";
+import { sanitizeConfigForWire } from "@openfront/shared/SanitizeConfig";
 import { PeerHostedConnection } from "./PeerHostedConnection";
 
 interface PeerMessageRate {
@@ -632,7 +633,7 @@ export class PeerHostedAuthority {
     const info: GameStartInfo = {
       gameID: this.options.gameID,
       lobbyCreatedAt: this.startedAt,
-      config: this.gameConfig,
+      config: sanitizeConfigForWire(this.gameConfig),
       players: [...this.players.values()]
         .filter((player) => !player.spectator)
         .map((player) => ({
