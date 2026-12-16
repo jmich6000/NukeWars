@@ -1036,6 +1036,7 @@ export class JoinLobbyModal extends BaseModal {
     this.players = [];
     this.previewPlayerCount = null;
     this.currentLobbyId = "";
+    this.peerHostedInviteToken = "";
     this.currentClientID = "";
     this.nationCount = null;
     this.myFriends = [];
