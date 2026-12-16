@@ -73,6 +73,7 @@ export class PeerHostedConnection {
     peerId: string;
     message: unknown;
   }> = [];
+  private readonly pendingPeerLeft: string[] = [];
   private static readonly MAX_PENDING_DATA_MESSAGES = 128;
   private readonly peerJoinedListeners = new Set<
     (peer: PeerDescriptor) => void
@@ -161,7 +162,17 @@ export class PeerHostedConnection {
 
   subscribePeerLeft(listener: (peerId: string) => void): () => void {
     this.peerLeftListeners.add(listener);
+    if (this.peerLeftListeners.size === 1) {
+      for (const peerId of this.pendingPeerLeft.splice(0)) {
+        this.dispatchPeerLeft(peerId);
+      }
+    }
     return () => this.peerLeftListeners.delete(listener);
+  }
+
+  private dispatchPeerLeft(peerId: string): void {
+    this.callbacks.onPeerLeft?.(peerId);
+    for (const listener of this.peerLeftListeners) listener(peerId);
   }
 
   subscribeConnectionState(
@@ -274,7 +285,9 @@ export class PeerHostedConnection {
     }
     this.peerConnections.clear();
     this.pendingDataMessages.length = 0;
+    this.pendingPeerLeft.length = 0;
     this.dataListeners.clear();
+    this.peerLeftListeners.clear();
     this.signalling = null;
   }
 
@@ -443,8 +456,11 @@ export class PeerHostedConnection {
           (peer) => peer.peerId !== message.peerId,
         );
       }
-      this.callbacks.onPeerLeft?.(message.peerId);
-      for (const listener of this.peerLeftListeners) listener(message.peerId);
+      if (this.peerLeftListeners.size === 0 && !this.callbacks.onPeerLeft) {
+        this.pendingPeerLeft.push(message.peerId);
+      } else {
+        this.dispatchPeerLeft(message.peerId);
+      }
       return;
     }
 
