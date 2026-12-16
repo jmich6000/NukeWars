@@ -1,4 +1,5 @@
 import {
+  ClanTagSchema,
   ID,
   IntentSchema,
   JoinUsernameSchema,
@@ -210,7 +211,7 @@ export const PeerHostedClientMessageSchema = z.discriminatedUnion("type", [
       type: z.literal("hello"),
       version: VersionSchema,
       username: JoinUsernameSchema,
-      clanTag: z.string().max(32).nullable(),
+      clanTag: ClanTagSchema,
       spectator: z.boolean().optional(),
     })
     .strict(),
