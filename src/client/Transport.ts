@@ -1417,6 +1417,8 @@ export class Transport {
       if (session?.role === "host") {
         if (msg.type === "intent") {
           this.peerHostedAuthority?.receiveLocalMessage(msg);
+        } else if (msg.type === "spectate") {
+          this.peerHostedAuthority?.setLocalSpectating(msg.spectator);
         }
         return;
       }
