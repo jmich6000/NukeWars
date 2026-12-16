@@ -1773,6 +1773,7 @@ class Client {
         "signal",
       );
       let signallingUrl: string;
+      let signallingOrigin: string;
       if (signalOriginParam !== null) {
         try {
           const signalOrigin = new URL(signalOriginParam);
@@ -1800,7 +1801,8 @@ class Client {
           ) {
             throw new Error("The invite points to an unsupported signalling server.");
           }
-          signallingUrl = `${signalOrigin.protocol}//${signalOrigin.host}/p2p`;
+          signallingOrigin = `${signalOrigin.protocol}//${signalOrigin.host}`;
+          signallingUrl = `${signallingOrigin}/p2p`;
         } catch (error) {
           console.warn("Rejected peer-hosted signalling server in invite:", error);
           history.replaceState(null, "", "/");
@@ -1810,7 +1812,8 @@ class Client {
       } else {
         try {
           await ensureServerList();
-          signallingUrl = `${ClientEnv.serverWsBase()}/p2p`;
+          signallingOrigin = ClientEnv.serverWsBase();
+          signallingUrl = `${signallingOrigin}/p2p`;
         } catch (error) {
           console.warn("No signalling server is available for this invite:", error);
           void showInGameAlert("Could not find a game server for this friends-lobby invite.");
@@ -1828,7 +1831,7 @@ class Client {
       window.showPage?.("page-join-lobby");
       modal.open({
         peerHostedInviteToken: inviteToken,
-        peerHostedSignallingOrigin: signallingUrl.replace(/\\/p2p$/, ""),
+        peerHostedSignallingOrigin: signallingOrigin,
       });
       document.dispatchEvent(
         new CustomEvent("join-lobby", {
@@ -2862,7 +2865,8 @@ class Client {
         const pathname = window.location.pathname;
         const matchesCanceledLobby =
           typeof canceledLobby === "string"
-            ? pathname === ClientEnv.gamePath(canceledLobby) ||
+            ? pathname.startsWith("/join/") ||
+              pathname === ClientEnv.gamePath(canceledLobby) ||
               pathname === "/streamer-mode"
             : pathname.startsWith("/join/") || pathname === "/streamer-mode";
         if (matchesCanceledLobby) {
