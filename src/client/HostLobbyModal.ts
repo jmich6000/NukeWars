@@ -257,7 +257,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private renderSpectateToggle() {
-    if (!this.lobbyId) return html``;
+    if (!this.lobbyId || this.creatingPeerHostedLobby) return html``;
     const spectating = this.isSpectating;
     const playBlocked = this.clanOverflowBlocked;
     const cls = (on: boolean) =>
@@ -530,7 +530,7 @@ export class HostLobbyModal extends BaseModal {
         const presets = html`<lobby-preset-controls
           .presets=${this.lobbyPresets}
           .selectedName=${this.selectedPresetName}
-          ?disabled=${this.publiclyListed}
+          ?disabled=${this.publiclyListed || this.creatingPeerHostedLobby}
           @preset-select=${this.handlePresetSelect}
           @preset-load=${this.handlePresetLoad}
           @preset-save=${this.handlePresetSave}
@@ -968,7 +968,10 @@ export class HostLobbyModal extends BaseModal {
                 randomMapDivider: true,
                 // Like the scenario, frozen once the lobby is listed.
                 customTab:
-                  this.scenarioAllowed && !this.publiclyListed
+                  this.scenarioAllowed &&
+                  !this.publiclyListed &&
+                  !this.peerHostedInviteToken &&
+                  !this.creatingPeerHostedLobby
                     ? html`<custom-map-list
                         .selected=${this.customMapPick}
                         @custom-map-pick=${this.handleCustomMapPick}
@@ -2488,7 +2491,7 @@ export class HostLobbyModal extends BaseModal {
   };
 
   private handlePresetLoad = async (e: CustomEvent<string>) => {
-    if (this.publiclyListed) return;
+    if (this.publiclyListed || this.creatingPeerHostedLobby) return;
     const name = e.detail;
     const preset = this.lobbyPresets.find(
       (p) => p.name.toLowerCase() === name.toLowerCase(),
@@ -2500,6 +2503,7 @@ export class HostLobbyModal extends BaseModal {
   };
 
   private handlePresetSave = (e: CustomEvent<string>) => {
+    if (this.creatingPeerHostedLobby) return;
     // As in the Solo modal: a preset names a stock map.
     if (this.shownCustomMap() !== null) {
       showToast(translateText("lobby_config.preset.no_custom_map"), "red");
