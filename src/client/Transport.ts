@@ -510,8 +510,11 @@ export class Transport {
     this.onmessage = onmessage;
     void this.openPeerHostedSession().catch((error: unknown) => {
       const message =
-        error instanceof Error ? error.message : "Could not join this peer-hosted lobby.";
+        error instanceof Error
+          ? error.message
+          : "Could not join this peer-hosted lobby.";
       console.error("Peer-hosted lobby connection failed:", error);
+      this.disposePeerHostedSession();
       this.connectionRefused = true;
       this.onmessage?.({
         type: "error",
@@ -519,6 +522,20 @@ export class Transport {
         message,
       });
     });
+  }
+
+  private disposePeerHostedSession(): void {
+    this.peerHostedAuthority?.dispose();
+    this.peerHostedAuthority = null;
+    this.peerHostedUnsubscribeData?.();
+    this.peerHostedUnsubscribeData = null;
+    this.peerHostedUnsubscribeError?.();
+    this.peerHostedUnsubscribeError = null;
+    this.peerHostedUnsubscribeDisconnect?.();
+    this.peerHostedUnsubscribeDisconnect = null;
+    this.peerHostedConnection?.close();
+    this.peerHostedConnection = null;
+    this.peerHostedHostPeerId = null;
   }
 
   private async openPeerHostedSession(): Promise<void> {
@@ -1094,16 +1111,7 @@ export class Transport {
       unsubscribe();
     }
     if (this.isPeerHosted) {
-      this.peerHostedAuthority?.dispose();
-      this.peerHostedAuthority = null;
-      this.peerHostedUnsubscribeData?.();
-      this.peerHostedUnsubscribeData = null;
-      this.peerHostedUnsubscribeError?.();
-      this.peerHostedUnsubscribeError = null;
-      this.peerHostedUnsubscribeDisconnect?.();
-      this.peerHostedUnsubscribeDisconnect = null;
-      this.peerHostedConnection?.close();
-      this.peerHostedConnection = null;
+      this.disposePeerHostedSession();
       this.connectionRefused = true;
       return;
     }
