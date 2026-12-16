@@ -134,6 +134,8 @@ describe("PeerHostedAuthority", () => {
     authority.receiveLocalIntent({
       type: "toggle_game_start_timer",
     } as Intent);
+    // Zero-delay start still sends the usual prestart notification first.
+    await vi.advanceTimersByTimeAsync(0);
 
     peer.receive("late-peer", peerMessage("hello", "Late friend"));
 
@@ -146,6 +148,56 @@ describe("PeerHostedAuthority", () => {
       },
     });
 
+    authority.dispose();
+  });
+
+  test("uses the configured start delay and allows the host to cancel it", async () => {
+    vi.useFakeTimers();
+    const peer = makeConnection();
+    const localMessages: ServerMessage[] = [];
+    const config = {
+      ...defaultPeerHostedGameConfig(),
+      startDelay: 5,
+    };
+    const authority = new PeerHostedAuthority({
+      connection: peer.connection,
+      gameID: "Abcdefgh" as GameID,
+      gameConfig: config,
+      hostName: "Host",
+      hostClanTag: null,
+      onLocalMessage: (message) => localMessages.push(message),
+    });
+
+    const now = Date.now();
+    authority.receiveLocalIntent({
+      type: "toggle_game_start_timer",
+    } as Intent);
+    expect(localMessages.at(-1)).toMatchObject({
+      type: "lobby_info",
+      lobby: { startsAt: now + 5_000 },
+    });
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(localMessages.some((message) => message.type === "prestart")).toBe(
+      false,
+    );
+
+    // The second click is the existing Start/Cancel button.
+    authority.receiveLocalIntent({
+      type: "toggle_game_start_timer",
+    } as Intent);
+    expect(localMessages.at(-1)).toMatchObject({
+      type: "lobby_info",
+      lobby: { startsAt: undefined },
+    });
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(localMessages.some((message) => message.type === "prestart")).toBe(
+      false,
+    );
+    expect(localMessages.some((message) => message.type === "start")).toBe(
+      false,
+    );
     authority.dispose();
   });
 
