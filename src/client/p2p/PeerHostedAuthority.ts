@@ -594,13 +594,6 @@ export class PeerHostedAuthority {
     return anonWordName(slot, simpleHash(viewer.clientID));
   }
 
-  private displayClanTagFor(
-    viewer: PeerHostedPlayer,
-    target: PeerHostedPlayer,
-  ): string | null {
-    return this.canSeeClanTag(viewer, target) ? target.clanTag : null;
-  }
-
   private lobbyInfoFor(viewer: PeerHostedPlayer): GameInfo {
     return {
       gameID: this.options.gameID,
