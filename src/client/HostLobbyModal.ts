@@ -24,6 +24,8 @@ import {
 import { html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ClientEnv } from "src/client/ClientEnv";
+import { generateID } from "@openfront/shared/SharedUtil";
+import { PeerHostedConnection } from "./p2p/PeerHostedConnection";
 import {
   calculateServerTimeOffset,
   getSecondsUntilServerTimestamp,
@@ -233,6 +235,9 @@ export class HostLobbyModal extends BaseModal {
   private userSettings = new UserSettings();
 
   private leaveLobbyOnClose = true;
+  private peerHostedConnection: PeerHostedConnection | null = null;
+  @state() private peerHostedInviteToken = "";
+  @state() private peerHostedError = "";
   @state() private clanOverflowBlocked = false;
   @state() private currentClientID: string = "";
   private pendingPlayAttempt = false;
@@ -441,6 +446,9 @@ export class HostLobbyModal extends BaseModal {
   }
 
   private async buildLobbyUrl(): Promise<string> {
+    if (this.peerHostedInviteToken) {
+      return `${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}`;
+    }
     if (gamePortal.isOnGamePortal()) {
       const link = await gamePortal.createInviteLink(this.lobbyId);
       if (link !== null) {
@@ -498,7 +506,7 @@ export class HostLobbyModal extends BaseModal {
         >
           ${translateText("host_modal.title")}
         </span>
-        ${this.renderVisibilityToggle()}
+        ${this.peerHostedInviteToken ? nothing : this.renderVisibilityToggle()}
       `,
       onBack: () => {
         this.leaveLobbyOnClose = true;
@@ -518,17 +526,25 @@ export class HostLobbyModal extends BaseModal {
           @preset-save=${this.handlePresetSave}
           @preset-delete=${this.handlePresetDelete}
         ></lobby-preset-controls>`;
-        const copy = html`<copy-button
-          .lobbyId=${this.lobbyId}
-          .lobbySuffix=${this.lobbyUrlSuffix}
-          include-lobby-query
-        ></copy-button>`;
+        const copy = this.peerHostedInviteToken
+          ? html`<copy-button
+              .copyText=${`${ClientEnv.shareOrigin()}/join/${this.peerHostedInviteToken}`}
+              display-text="Invite link"
+            ></copy-button>`
+          : html`<copy-button
+              .lobbyId=${this.lobbyId}
+              .lobbySuffix=${this.lobbyUrlSuffix}
+              include-lobby-query
+            ></copy-button>`;
         // Not until there is a lobby to invite anyone into. createLobby()
         // assigns lobbyId asynchronously and the modal renders before it
         // lands, so without this the button is live during that window with
         // no shadow lobby behind it — the invite would silently no-op. The
         // join modal gets this free from its own !currentLobbyId early return.
-        const invite = this.lobbyId ? inviteFriendsButton() : undefined;
+        const invite =
+          this.lobbyId && !this.peerHostedInviteToken
+            ? inviteFriendsButton()
+            : undefined;
         return html`<div class="flex flex-wrap items-center gap-2">
           ${presets}${copy}${invite}
         </div>`;
@@ -542,6 +558,7 @@ export class HostLobbyModal extends BaseModal {
   // one-way (the server rejects unlisting), so the Private segment goes away
   // once the lobby is listed.
   private renderVisibilityToggle() {
+    if (this.peerHostedInviteToken) return nothing;
     const segment = (labelKey: string, isPublic: boolean) => html`
       <button
         class="px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all ${
@@ -1227,48 +1244,61 @@ export class HostLobbyModal extends BaseModal {
       return;
     }
 
-    // The server mints the game id, so we don't know it until createLobby
-    // resolves. clientID is assigned by the server when we join the lobby.
-
-    // Pass auth token for creator identification (server extracts persistentID from it)
-    createLobby()
-      .then(async ({ lobby, creatorToken }) => {
-        this.lobbyId = lobby.gameID;
-        if (!isValidGameID(this.lobbyId)) {
-          throw new Error(`Invalid lobby ID format: ${this.lobbyId}`);
-        }
-        gamePortal.showInviteButton(this.lobbyId);
-
-        // Now that we have the id, build and copy the share link. If lobby
-        // creation fails, the catch below clears the clipboard.
-        const url = await this.constructUrl();
-        this.updateLobbyHistory(url);
-        await this.updateComplete;
-        void (this.querySelector("copy-button") as CopyButton)?.handleCopy();
-        return creatorToken;
-      })
-      .then((creatorToken) => {
-        this.dispatchEvent(
-          new CustomEvent("join-lobby", {
-            detail: {
-              gameID: this.lobbyId,
-              source: "host",
-              creatorToken,
-            } as JoinLobbyEvent,
-            bubbles: true,
-            composed: true,
-            cancelable: true,
-          }),
-        );
-      })
-      .catch(() => {
-        // Clear clipboard so the host doesn't accidentally share a dead link
-        void navigator.clipboard.writeText("").catch(() => {});
-      });
+    // New private lobbies use a browser-hosted room. The small server
+    // endpoint only helps peers discover one another; game traffic is sent
+    // directly over WebRTC data channels.
+    void this.createPeerHostedLobby();
     // BaseModal.firstUpdated() owns modalEl.onClose so the o-modal close path
     // (backdrop / close button) runs confirmBeforeClose(). Don't override it
     // here — doing so would bypass the leave-lobby confirmation.
     void this.loadNationCount();
+  }
+
+  private async createPeerHostedLobby(): Promise<void> {
+    const connection = new PeerHostedConnection({
+      callbacks: {
+        onError: (message) => {
+          this.peerHostedError = message;
+        },
+      },
+    });
+    this.peerHostedConnection = connection;
+    try {
+      const room = await connection.createRoom("Host");
+      this.peerHostedInviteToken = room.inviteToken;
+      this.lobbyId = generateID();
+      this.peerHostedError = "";
+      const url = await this.constructUrl();
+      this.updateLobbyHistory(url);
+      await this.updateComplete;
+
+      this.dispatchEvent(
+        new CustomEvent("join-lobby", {
+          detail: {
+            gameID: this.lobbyId,
+            source: "host",
+            peerHosted: {
+              role: "host",
+              connection,
+            },
+          } as JoinLobbyEvent,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        }),
+      );
+    } catch (error) {
+      connection.close();
+      if (this.peerHostedConnection === connection) {
+        this.peerHostedConnection = null;
+      }
+      this.peerHostedError =
+        error instanceof Error
+          ? error.message
+          : "Could not create a friends lobby.";
+      console.error("Failed to create peer-hosted lobby:", error);
+      showToast(this.peerHostedError, "red", 5000);
+    }
   }
 
   // Bind the host view to a lobby the server already created (the successor of a
@@ -1335,6 +1365,10 @@ export class HostLobbyModal extends BaseModal {
     this.closeCount++;
     this.browserPick = null;
     this.stopLobbyUpdates();
+    // The game Transport owns the live connection once a lobby has started.
+    // On a normal lobby close before that hand-off, close any pending room.
+    this.peerHostedConnection?.close();
+    this.peerHostedConnection = null;
     if (this.leaveLobbyOnClose) {
       this.leaveLobby();
       this.updateHistory("/"); // Reset URL to base
@@ -1381,6 +1415,8 @@ export class HostLobbyModal extends BaseModal {
     this.useRandomMap = false;
     this.disabledUnits = [];
     this.lobbyId = "";
+    this.peerHostedInviteToken = "";
+    this.peerHostedError = "";
     this.clients = [];
     this.myFriends = [];
     this.clanOverflowBlocked = false;
