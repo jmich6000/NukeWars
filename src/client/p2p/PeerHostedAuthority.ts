@@ -38,6 +38,7 @@ export interface PeerHostedPlayer {
   clanTag: string | null;
   isLobbyCreator?: boolean;
   spectator?: boolean;
+  teamIndex?: number;
 }
 
 export interface PeerHostedAuthorityOptions {
@@ -157,6 +158,9 @@ export class PeerHostedAuthority {
           clientID: player.clientID,
           username: player.username,
           clanTag: player.clanTag,
+          ...(player.teamIndex !== undefined
+            ? { teamIndex: player.teamIndex }
+            : {}),
           ...(player.isLobbyCreator ? { isLobbyCreator: true } : {}),
         })),
     };
@@ -195,9 +199,23 @@ export class PeerHostedAuthority {
     if (!this.started) {
       if (intent.type === "update_game_config") {
         this.updateGameConfig(intent.config);
+      } else if (intent.type === "set_lobby_team") {
+        this.setLobbyTeam(intent.targetClientID, intent.teamIndex);
       } else if (intent.type === "toggle_game_start_timer") {
         this.startGame();
       }
+      return;
+    }
+    // Lobby-control intents are never sent into the deterministic game turn
+    // stream. Only actual simulation intents are accepted once play begins.
+    if (
+      intent.type === "update_game_config" ||
+      intent.type === "set_lobby_team" ||
+      intent.type === "set_lobby_map" ||
+      intent.type === "set_lobby_scenario" ||
+      intent.type === "toggle_game_start_timer" ||
+      intent.type === "kick_player"
+    ) {
       return;
     }
     this.acceptIntent(this.hostClientID, intent);
@@ -232,7 +250,6 @@ export class PeerHostedAuthority {
     if (message.type === "hello") {
       if (this.started || this.peerToClient.has(peerId)) return;
       const clientID = generateID();
-      this.peerToClient.set(peerId, clientID);
       const playerCap = this.gameConfig.maxPlayers;
       const activePlayers = [...this.players.values()].filter(
         (player) => !player.spectator,
@@ -253,6 +270,7 @@ export class PeerHostedAuthority {
         });
         return;
       }
+      this.peerToClient.set(peerId, clientID);
       this.players.set(clientID, {
         clientID,
         peerId,
@@ -268,7 +286,19 @@ export class PeerHostedAuthority {
     if (clientID === undefined) return;
 
     if (message.type === "intent") {
-      if (this.started && !this.players.get(clientID)?.spectator) {
+      const hostOnly = [
+        "update_game_config",
+        "set_lobby_team",
+        "set_lobby_map",
+        "set_lobby_scenario",
+        "toggle_game_start_timer",
+        "kick_player",
+      ].includes(message.intent.type);
+      if (
+        this.started &&
+        !hostOnly &&
+        !this.players.get(clientID)?.spectator
+      ) {
         this.acceptIntent(clientID, message.intent);
       }
       return;
@@ -298,6 +328,13 @@ export class PeerHostedAuthority {
         },
       });
     }
+  }
+
+  private setLobbyTeam(targetClientID: ClientID, teamIndex: number): void {
+    const player = this.players.get(targetClientID);
+    if (!player || player.spectator) return;
+    player.teamIndex = teamIndex;
+    this.publishLobby();
   }
 
   private onPeerLeft(peerId: string): void {
@@ -343,6 +380,9 @@ export class PeerHostedAuthority {
         clientID: player.clientID,
         username: player.username,
         clanTag: player.clanTag,
+        ...(player.teamIndex !== undefined
+          ? { teamIndex: player.teamIndex }
+          : {}),
         ...(player.spectator ? { spectator: true } : {}),
       })),
       lobbyCreatorClientID: this.hostClientID,
@@ -412,6 +452,9 @@ export class PeerHostedAuthority {
           clientID: player.clientID,
           username: player.username,
           clanTag: player.clanTag,
+          ...(player.teamIndex !== undefined
+            ? { teamIndex: player.teamIndex }
+            : {}),
           ...(player.isLobbyCreator ? { isLobbyCreator: true } : {}),
         })),
     };
