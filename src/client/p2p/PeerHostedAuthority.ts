@@ -4,7 +4,7 @@ import {
 } from "@openfront/engine-api/Schemas";
 import { GameMode, HumansVsNations } from "@openfront/engine-api/game/GameTypes";
 import { applyGameConfigPatch } from "@openfront/shared/ConfigPatch";
-import { teamCountForConfig } from "../../server/LobbyTeams";
+import { teamCountForConfig } from "@openfront/shared/LobbyTeams";
 import type {
   ClientID,
   GameConfig,
