@@ -199,6 +199,11 @@ export class PeerHostedAuthority {
         })),
     };
     const wireInfo = toWireGameStartInfo(gameStartInfo);
+    // The countdown has ended: clear it from the shared lobby snapshot before
+    // the normal prestart event makes the main shell close the lobby modal.
+    this.startsAt = undefined;
+    this.publishLobby();
+
     const prestart: ServerMessage = {
       type: "prestart",
       gameMap: this.gameConfig.gameMap,
